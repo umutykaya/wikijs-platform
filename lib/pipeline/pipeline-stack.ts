@@ -25,7 +25,6 @@ export class PipelineStack extends Stack {
         }),
         commands: [
           'npm install',
-          'npm install aws-cdk-lib @types/node ts-node typescript --save-dev',  // Install critical packages
           'npx cdk synth', // Synthesize CDK stack
         ],
       }),
@@ -47,7 +46,8 @@ export class PipelineStack extends Stack {
     const dockerBuild = new CodeBuildStep('DockerBuild', {
       projectName: `${Config.account.prefix}-${Config.account.keyPrefix}-docker`,
       commands: [
-        `$(aws ecr get-login-password --region ${this.region}) | docker login --username AWS --password-stdin ${ecrRepo.repositoryUri}`,
+        `export ECR_PASSWORD=$(aws ecr get-login-password --region ${this.region})`,
+        `docker login --username AWS --password $ECR_PASSWORD ${ecrRepo.repositoryUri}`,
         `docker build -t ${ecrRepo.repositoryUri}:latest .`,
         `docker push ${ecrRepo.repositoryUri}:latest`,
       ],
@@ -61,7 +61,6 @@ export class PipelineStack extends Stack {
         new CodeBuildStep('Deploy', {
           commands: [
             'npm install',
-            'npm install aws-cdk-lib @types/node ts-node typescript --save-dev',
             'npx cdk deploy PipelineStack --require-approval never',
           ],
           rolePolicyStatements: [
