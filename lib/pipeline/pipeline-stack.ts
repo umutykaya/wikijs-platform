@@ -1,4 +1,4 @@
-import { Stack, StackProps, SecretValue } from 'aws-cdk-lib';
+import { Stack, StackProps, SecretValue, RemovalPolicy } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { CodePipeline, CodePipelineSource, CodeBuildStep } from 'aws-cdk-lib/pipelines';
 import { Repository } from 'aws-cdk-lib/aws-ecr';
@@ -10,7 +10,12 @@ export class PipelineStack extends Stack {
     super(scope, id, props);
 
     // Define ECR repository
-    const ecrRepo = Repository.fromRepositoryName(this, 'EcrRepo', Config.ecs.repoName);
+    // const ecrRepo = Repository.fromRepositoryName(this, 'EcrRepo', Config.ecs.repoName);
+    const ecrRepo = new Repository(this, 'EcrRepo', {
+      repositoryName: `${Config.ecs.repoName}`,
+      imageScanOnPush: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
 
     // Define CodePipeline with synthesis step
     const pipeline = new CodePipeline(this, 'Pipeline', {
