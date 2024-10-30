@@ -14,7 +14,7 @@ export class PipelineStack extends Stack {
 
     // Define CodePipeline with synthesis step
     const pipeline = new CodePipeline(this, 'Pipeline', {
-      pipelineName: `${Config.account.prefix}-Pipeline`,
+      pipelineName: `${Config.account.prefix}-${Config.account.keyPrefix}-pipeline`,
       synth: new CodeBuildStep('Synth', {
         input: CodePipelineSource.gitHub(`${Config.github.repoOwner}/${Config.github.repoName}`, 'master', {
           authentication: SecretValue.secretsManager('GITHUB_TOKEN'),
@@ -29,6 +29,7 @@ export class PipelineStack extends Stack {
 
     // Define a role with ECR permissions for the Docker build
     const dockerBuildRole = new Role(this, 'DockerBuildRole', {
+      roleName: `${Config.account.prefix}-${Config.account.keyPrefix}-codebuild-role`,
       assumedBy: new ServicePrincipal('codebuild.amazonaws.com'),
     });
     dockerBuildRole.addToPolicy(new PolicyStatement({
@@ -43,6 +44,7 @@ export class PipelineStack extends Stack {
 
     // Define Docker build step with the custom role
     const dockerBuild = new CodeBuildStep('DockerBuild', {
+      projectName: `${Config.account.prefix}-${Config.account.keyPrefix}-docker`,
       commands: [
         `$(aws ecr get-login-password --region ${Config.account.region}) | docker login --username AWS --password-stdin ${ecrRepo.repositoryUri}`,
         `docker build -t ${ecrRepo.repositoryUri}:latest .`,
@@ -57,16 +59,18 @@ export class PipelineStack extends Stack {
       post: [
         new CodeBuildStep('Deploy', {
           commands: [
-            'npm install',  // Reinstall dependencies before deployment
-            'npm install aws-cdk-lib @types/node ts-node typescript --save-dev',  // Reinstall critical packages
-            'npx cdk deploy PipelineStack --require-approval never',  // Deploy CDK stack
+            'npm install',
+            'npm install aws-cdk-lib @types/node ts-node typescript --save-dev',
+            'npx cdk deploy PipelineStack --require-approval never',
           ],
-          rolePolicyStatements: [  // Add SSM permissions for bootstrap check
+          rolePolicyStatements: [
             new PolicyStatement({
               actions: ["ssm:GetParameter"],
-              resources: [
-                `arn:aws:ssm:${this.region}:${this.account}:parameter/cdk-bootstrap/hnb659fds/version`
-              ],
+              resources: [`arn:aws:ssm:${Config.account.region}:${Config.account.id}:parameter/cdk-bootstrap/hnb659fds/version`],
+            }),
+            new PolicyStatement({  // Allow access to S3 assets bucket
+              actions: ["s3:GetObject", "s3:PutObject"],
+              resources: [`arn:aws:s3:::cdk-hnb659fds-assets-585008043730-eu-west-1/*`],
             }),
           ],
         }),
