@@ -10,7 +10,6 @@ export class PipelineStack extends Stack {
     super(scope, id, props);
 
     // Define ECR repository
-    // const ecrRepo = Repository.fromRepositoryName(this, 'EcrRepo', Config.ecs.repoName);
     const ecrRepo = new Repository(this, 'EcrRepo', {
       repositoryName: `${Config.ecs.repoName}`,
       imageScanOnPush: true,
@@ -43,6 +42,7 @@ export class PipelineStack extends Stack {
         "ecr:BatchCheckLayerAvailability",
         "ecr:PutImage",
         "ecr:CompleteLayerUpload",
+        "ecr:ListImages"
       ],
       resources: [`${ecrRepo.repositoryArn}`, `${ecrRepo.repositoryArn}/*`],
     }));
@@ -58,7 +58,6 @@ export class PipelineStack extends Stack {
       role: dockerBuildRole,  // Assign custom role with ECR permissions
     });
 
-    // Add Docker build as a pre-deployment step
     // Add Docker build as a pre-deployment step
     pipeline.addWave('BuildAndDeployWave', {
       pre: [dockerBuild],
@@ -80,6 +79,15 @@ export class PipelineStack extends Stack {
                 `arn:aws:s3:::cdk-hnb659fds-assets-585008043730-eu-west-1`,
                 `arn:aws:s3:::cdk-hnb659fds-assets-585008043730-eu-west-1/*`
               ],
+            }),
+            new PolicyStatement({  // Allow DescribeStacks for CloudFormation
+              actions: [
+                "cloudformation:DescribeStacks",
+                "cloudformation:CreateStack",
+                "cloudformation:UpdateStack",
+                "cloudformation:DeleteStack"
+              ],
+              resources: [`arn:aws:cloudformation:${this.region}:${this.account}:stack/PipelineStack/*`],
             }),
           ],
         }),
