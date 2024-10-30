@@ -82,10 +82,7 @@ export class PipelineStack extends Stack {
             }),
             new PolicyStatement({  // Allow DescribeStacks for CloudFormation
               actions: [
-                "cloudformation:DescribeStacks",
-                "cloudformation:CreateStack",
-                "cloudformation:UpdateStack",
-                "cloudformation:DeleteStack"
+                "cloudformation:*"
               ],
               resources: [`arn:aws:cloudformation:${this.region}:${this.account}:stack/PipelineStack/*`],
             }),
