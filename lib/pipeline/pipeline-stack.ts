@@ -61,17 +61,16 @@ export class PipelineStack extends Stack {
             'npm install aws-cdk-lib @types/node ts-node typescript --save-dev',  // Reinstall critical packages
             'npx cdk deploy PipelineStack --require-approval never',  // Deploy CDK stack
           ],
+          rolePolicyStatements: [  // Add SSM permissions for bootstrap check
+            new PolicyStatement({
+              actions: ["ssm:GetParameter"],
+              resources: [
+                `arn:aws:ssm:${this.region}:${this.account}:parameter/cdk-bootstrap/hnb659fds/version`
+              ],
+            }),
+          ],
         }),
       ],
     });
-
-    // Grant the pipeline role permissions to read the SSM parameter for bootstrap version check
-    const pipelineRole = pipeline.pipeline.role;
-    pipelineRole?.addToPrincipalPolicy(new PolicyStatement({
-      actions: ["ssm:GetParameter"],
-      resources: [
-        `arn:aws:ssm:${this.region}:${this.account}:parameter/cdk-bootstrap/hnb659fds/version`
-      ],
-    }));
   }
 }
