@@ -65,5 +65,9 @@
         ]
       }
     ]
+  },
+  "hosted-zone:account=585008043730:domainName=mountwave.store:region=eu-west-1": {
+    "Id": "/hostedzone/Z0266267339L4CM4Y59EX",
+    "Name": "mountwave.store."
   }
 }

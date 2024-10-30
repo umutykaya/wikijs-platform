@@ -14,6 +14,7 @@ import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import { ARecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { HostedZone } from 'aws-cdk-lib/aws-route53';
 import { LoadBalancerTarget } from 'aws-cdk-lib/aws-route53-targets';
+import { FileSystem } from 'aws-cdk-lib/aws-efs';
 
 
 export class PlatformStack extends Stack {
@@ -23,6 +24,12 @@ export class PlatformStack extends Stack {
     // VPC Lookup
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
+
+    // EFS File System
+    const fileSystem = new FileSystem(this, 'WikiFileSystem', {
+      vpc,
+      encrypted: true,
+    });
 
     // ECS Cluster
     const cluster = new Cluster(this, 'EcsCluster', {
@@ -47,6 +54,15 @@ export class PlatformStack extends Stack {
       resources: [dbSecret.secretArn],
     }));
 
+    taskExecutionRole.addToPolicy(new PolicyStatement({
+      actions: [
+        "elasticfilesystem:ClientMount",
+        "elasticfilesystem:ClientWrite",
+        "elasticfilesystem:ClientRootAccess"
+      ],
+      resources: [fileSystem.fileSystemArn],
+    }));
+
     // ECS Task Definition
     const taskDef = new FargateTaskDefinition(this, 'TaskDef', {
       family: `${Config.ecs.repoName}`,
@@ -54,13 +70,20 @@ export class PlatformStack extends Stack {
       cpu: Config.ecs.cpu,
       executionRole: taskExecutionRole,
     });
+
+    taskDef.addVolume({
+      name: 'WikiFileSystemVolume',
+      efsVolumeConfiguration: {
+        fileSystemId: fileSystem.fileSystemId,
+      },
+    });
+
     const dbType = ecs.Secret.fromSecretsManager(dbSecret, 'engine')
     const dbname = ecs.Secret.fromSecretsManager(dbSecret, 'dbname')
     const dbUser = ecs.Secret.fromSecretsManager(dbSecret, 'username')
     const dbHost = ecs.Secret.fromSecretsManager(dbSecret, 'host')
     const dbPort = ecs.Secret.fromSecretsManager(dbSecret, 'port')
-    console.log(dbUser)
-    taskDef.addContainer('AppContainer', {
+    const container = taskDef.addContainer('AppContainer', {
       image: ContainerImage.fromRegistry(Config.ecs.imageName),
       environment: {
         DB_TYPE: `${dbType}`,
@@ -76,7 +99,12 @@ export class PlatformStack extends Stack {
       logging: LogDriver.awsLogs({ streamPrefix: 'WikiLogs' }),
       portMappings: [{ containerPort: Config.ecs.containerPort, protocol: ecs.Protocol.TCP }],
     });
-
+    // Add mount points to the container
+    container.addMountPoints({
+      sourceVolume: 'WikiFileSystemVolume',
+      containerPath: '/var/lib/postgresql/data', // adjust as needed
+      readOnly: false,
+    });
     // Create Security Group for Load Balancer (wikijs-elb)
     const elbSecurityGroup = new SecurityGroup(this, 'ElbSecurityGroup', {
       vpc,
@@ -102,12 +130,7 @@ export class PlatformStack extends Stack {
     const certificate = Certificate.fromCertificateArn(this, 'Certificate', `arn:aws:acm:${this.region}:${this.account}:certificate/79e97d61-7ef7-4732-b38a-6faa02d73661`);
 
     // HTTPS Listener with SSL Termination
-    const httpsListener = lb.addListener('HttpsListener', {
-      port: 443,
-      protocol: ApplicationProtocol.HTTPS,
-      certificates: [certificate],
-    });
-
+    
     // Forward HTTP traffic to HTTPS
     lb.addListener('HttpListener', {
       port: 80,
@@ -118,8 +141,13 @@ export class PlatformStack extends Stack {
       }),
     });
 
-    const listener = lb.addListener('Listener', { port: Config.ecs.elbPort });
-    listener.addTargets('EcsTargets', {
+    const httpsListener = lb.addListener('HttpsListener', {
+      port: 443,
+      protocol: ApplicationProtocol.HTTPS,
+      certificates: [certificate],
+    });
+    
+    httpsListener.addTargets('EcsTargets', {
       port: Config.ecs.elbPort,
       targets: [new FargateService(this, 'Service', {
         serviceName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}`,
@@ -129,7 +157,7 @@ export class PlatformStack extends Stack {
         securityGroups: [elbSecurityGroup],
       })],
       healthCheck: { path: '/' },
-    });
+    });    
 
     lb.connections.allowFromAnyIpv4(Port.tcp(Config.ecs.elbPort), 'Allow HTTP');
 
