@@ -4,12 +4,17 @@ import {
   Cluster, FargateTaskDefinition, FargateService, ContainerImage, LogDriver
 } from 'aws-cdk-lib/aws-ecs';
 import { Vpc, SubnetType, SecurityGroup, Port, Peer } from 'aws-cdk-lib/aws-ec2';
-import { ApplicationLoadBalancer } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+import { ApplicationLoadBalancer, ApplicationProtocol, ListenerAction } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import { Role, ServicePrincipal, ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import * as Config from "../../config.json";
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
+import { ARecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
+import { HostedZone } from 'aws-cdk-lib/aws-route53';
+import { LoadBalancerTarget } from 'aws-cdk-lib/aws-route53-targets';
+
 
 export class PlatformStack extends Stack {
   constructor(scope: Construct, id: string, dbEndpoint: string, dbSecret: Secret, props?: StackProps) {
@@ -19,14 +24,13 @@ export class PlatformStack extends Stack {
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
 
-    
     // ECS Cluster
-    const cluster = new Cluster(this, 'EcsCluster', { 
+    const cluster = new Cluster(this, 'EcsCluster', {
       clusterName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}`,
       vpc,
       containerInsights: true,
     });
-    
+
     // IAM Role for ECS Task Execution
     const taskExecutionRole = new Role(this, 'WikijsTaskExecutionRole', {
       roleName: 'WikijsTaskExecutionRole',
@@ -34,7 +38,7 @@ export class PlatformStack extends Stack {
     });
     taskExecutionRole.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AmazonSSMReadOnlyAccess'));
     taskExecutionRole.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('service-role/AmazonECSTaskExecutionRolePolicy'));
-    
+
     taskExecutionRole.addToPolicy(new PolicyStatement({
       actions: [
         "secretsmanager:GetSecretValue",
@@ -53,7 +57,6 @@ export class PlatformStack extends Stack {
     const dbType = ecs.Secret.fromSecretsManager(dbSecret, 'engine')
     const dbname = ecs.Secret.fromSecretsManager(dbSecret, 'dbname')
     const dbUser = ecs.Secret.fromSecretsManager(dbSecret, 'username')
-    const dbPass = ecs.Secret.fromSecretsManager(dbSecret, 'password')
     const dbHost = ecs.Secret.fromSecretsManager(dbSecret, 'host')
     const dbPort = ecs.Secret.fromSecretsManager(dbSecret, 'port')
     console.log(dbUser)
@@ -63,7 +66,6 @@ export class PlatformStack extends Stack {
         DB_TYPE: `${dbType}`,
         DB_NAME: `${dbname}`,
         DB_USER: `${dbUser}`,
-        DB_PASS: `${dbPass}`,
         DB_PORT: `${dbPort}`,
         DB_HOST: `${dbHost}`,
         DB_SSL: 'false',
@@ -72,9 +74,9 @@ export class PlatformStack extends Stack {
         DB_PASS: ecs.Secret.fromSecretsManager(dbSecret, 'password'),
       },
       logging: LogDriver.awsLogs({ streamPrefix: 'WikiLogs' }),
-      portMappings: [{ containerPort: Config.ecs.containerPort }],
+      portMappings: [{ containerPort: Config.ecs.containerPort, protocol: ecs.Protocol.TCP }],
     });
-    
+
     // Create Security Group for Load Balancer (wikijs-elb)
     const elbSecurityGroup = new SecurityGroup(this, 'ElbSecurityGroup', {
       vpc,
@@ -97,6 +99,25 @@ export class PlatformStack extends Stack {
       vpcSubnets: { subnetType: SubnetType.PUBLIC },
     });
 
+    const certificate = Certificate.fromCertificateArn(this, 'Certificate', `arn:aws:acm:${this.region}:${this.account}:certificate/79e97d61-7ef7-4732-b38a-6faa02d73661`);
+
+    // HTTPS Listener with SSL Termination
+    const httpsListener = lb.addListener('HttpsListener', {
+      port: 443,
+      protocol: ApplicationProtocol.HTTPS,
+      certificates: [certificate],
+    });
+
+    // Forward HTTP traffic to HTTPS
+    lb.addListener('HttpListener', {
+      port: 80,
+      protocol: ApplicationProtocol.HTTP,
+      defaultAction: ListenerAction.redirect({
+        protocol: 'HTTPS',
+        port: '443',
+      }),
+    });
+
     const listener = lb.addListener('Listener', { port: Config.ecs.elbPort });
     listener.addTargets('EcsTargets', {
       port: Config.ecs.elbPort,
@@ -111,5 +132,17 @@ export class PlatformStack extends Stack {
     });
 
     lb.connections.allowFromAnyIpv4(Port.tcp(Config.ecs.elbPort), 'Allow HTTP');
+
+    // Assuming you already have a hosted zone
+    const hostedZone = HostedZone.fromLookup(this, 'HostedZone', {
+      domainName: Config.certificate.domainName,
+    });
+
+    new ARecord(this, 'AliasRecord', {
+      zone: hostedZone,
+      target: RecordTarget.fromAlias(new LoadBalancerTarget(lb)),
+      recordName: 'wiki', // Set the subdomain or leave blank for root
+    });
+
   }
 }

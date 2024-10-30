@@ -1,0 +1,1 @@
+arn:aws:acm:eu-west-1:585008043730:certificate/79e97d61-7ef7-4732-b38a-6faa02d73661

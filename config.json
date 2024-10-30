@@ -32,5 +32,8 @@
         "elbPort": 80,
         "volumeSize": 20,
         "volumeType": "gp3"
+    },
+    "certificate": {
+        "domainName": "mountwave.store"
     }
 }
