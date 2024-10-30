@@ -64,5 +64,14 @@ export class PipelineStack extends Stack {
         }),
       ],
     });
+
+    // Grant the pipeline role permissions to read the SSM parameter for bootstrap version check
+    const pipelineRole = pipeline.pipeline.role;
+    pipelineRole?.addToPrincipalPolicy(new PolicyStatement({
+      actions: ["ssm:GetParameter"],
+      resources: [
+        `arn:aws:ssm:${this.region}:${this.account}:parameter/cdk-bootstrap/hnb659fds/version`
+      ],
+    }));
   }
 }
