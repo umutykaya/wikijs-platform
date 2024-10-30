@@ -46,13 +46,14 @@ export class PipelineStack extends Stack {
     const dockerBuild = new CodeBuildStep('DockerBuild', {
       projectName: `${Config.account.prefix}-${Config.account.keyPrefix}-docker`,
       commands: [
-        `$(aws ecr get-login-password --region ${Config.account.region}) | docker login --username AWS --password-stdin ${ecrRepo.repositoryUri}`,
+        `$(aws ecr get-login-password --region ${this.region}) | docker login --username AWS --password-stdin ${ecrRepo.repositoryUri}`,
         `docker build -t ${ecrRepo.repositoryUri}:latest .`,
         `docker push ${ecrRepo.repositoryUri}:latest`,
       ],
       role: dockerBuildRole,  // Assign custom role with ECR permissions
     });
 
+    // Add Docker build as a pre-deployment step
     // Add Docker build as a pre-deployment step
     pipeline.addWave('BuildAndDeployWave', {
       pre: [dockerBuild],
@@ -68,9 +69,12 @@ export class PipelineStack extends Stack {
               actions: ["ssm:GetParameter"],
               resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter/cdk-bootstrap/hnb659fds/version`],
             }),
-            new PolicyStatement({  // Allow access to S3 assets bucket
-              actions: ["s3:GetObject", "s3:PutObject"],
-              resources: [`arn:aws:s3:::cdk-hnb659fds-assets-585008043730-eu-west-1/*`],
+            new PolicyStatement({  // Allow access to S3 assets bucket for file publishing
+              actions: ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
+              resources: [
+                `arn:aws:s3:::cdk-hnb659fds-assets-585008043730-eu-west-1`,
+                `arn:aws:s3:::cdk-hnb659fds-assets-585008043730-eu-west-1/*`
+              ],
             }),
           ],
         }),
