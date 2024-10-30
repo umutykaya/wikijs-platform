@@ -38,13 +38,9 @@ export class PipelineStack extends Stack {
     });
     dockerBuildRole.addToPolicy(new PolicyStatement({
       actions: [
-        "ecr:GetAuthorizationToken",
-        "ecr:BatchCheckLayerAvailability",
-        "ecr:PutImage",
-        "ecr:CompleteLayerUpload",
-        "ecr:ListImages"
+        "ecr:*"
       ],
-      resources: [`${ecrRepo.repositoryArn}`, `${ecrRepo.repositoryArn}/*`],
+      resources: ["*"],
     }));
 
     // Define Docker build step with the custom role
