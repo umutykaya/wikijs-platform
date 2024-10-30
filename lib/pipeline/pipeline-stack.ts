@@ -66,7 +66,7 @@ export class PipelineStack extends Stack {
           rolePolicyStatements: [
             new PolicyStatement({
               actions: ["ssm:GetParameter"],
-              resources: [`arn:aws:ssm:${Config.account.region}:${Config.account.id}:parameter/cdk-bootstrap/hnb659fds/version`],
+              resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter/cdk-bootstrap/hnb659fds/version`],
             }),
             new PolicyStatement({  // Allow access to S3 assets bucket
               actions: ["s3:GetObject", "s3:PutObject"],
