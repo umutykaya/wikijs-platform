@@ -21,7 +21,11 @@ export class PlatformStack extends Stack {
 
     
     // ECS Cluster
-    const cluster = new Cluster(this, 'EcsCluster', { vpc });
+    const cluster = new Cluster(this, 'EcsCluster', { 
+      clusterName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}`,
+      vpc,
+      containerInsights: true,
+    });
     
     // IAM Role for ECS Task Execution
     const taskExecutionRole = new Role(this, 'WikijsTaskExecutionRole', {
@@ -52,7 +56,7 @@ export class PlatformStack extends Stack {
         DB_TYPE: 'postgres',
         DB_SSL: 'false',
         DB_PORT: '5432',
-        DB_NAME: 'wikijs',
+        DB_NAME: 'wiki',
         DB_USER: 'wikijs',
         DB_HOST: dbEndpoint,
       },
@@ -78,6 +82,7 @@ export class PlatformStack extends Stack {
 
     // Load Balancer
     const lb = new ApplicationLoadBalancer(this, 'LB', {
+      loadBalancerName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-LB`,
       vpc,
       securityGroup: elbSecurityGroup,
       internetFacing: true,
@@ -91,7 +96,7 @@ export class PlatformStack extends Stack {
         cluster,
         taskDefinition: taskDef,
         desiredCount: Config.ecs.desiredCount,
-        // securityGroups: [dbSecurityGroup],
+        securityGroups: [elbSecurityGroup],
       })],
       healthCheck: { path: '/' },
     });
