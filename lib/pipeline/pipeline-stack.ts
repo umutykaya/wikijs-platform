@@ -18,7 +18,7 @@ export class PipelineStack extends Stack {
 
     // Define CodePipeline with synthesis step
     const pipeline = new CodePipeline(this, 'Pipeline', {
-      pipelineName: `${Config.account.prefix}-${Config.account.keyPrefix}-pipeline`,
+      pipelineName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-pipeline`,
       synth: new CodeBuildStep('Synth', {
         input: CodePipelineSource.gitHub(`${Config.github.repoOwner}/${Config.github.repoName}`, 'master', {
           authentication: SecretValue.secretsManager('GITHUB_TOKEN'),
