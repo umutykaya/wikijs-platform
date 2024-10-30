@@ -56,7 +56,7 @@ export class PlatformStack extends Stack {
         DB_TYPE: 'postgres',
         DB_SSL: 'false',
         DB_PORT: '5432',
-        DB_NAME: 'wiki',
+        DB_NAME: 'wikijs',
         DB_USER: 'wikijs',
         DB_HOST: dbEndpoint,
       },
