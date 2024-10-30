@@ -50,17 +50,23 @@ export class PlatformStack extends Stack {
       cpu: Config.ecs.cpu,
       executionRole: taskExecutionRole,
     });
-    const dbUser = ecs.Secret.fromSecretsManager(dbSecret, 'password')
+    const dbType = ecs.Secret.fromSecretsManager(dbSecret, 'engine')
+    const dbname = ecs.Secret.fromSecretsManager(dbSecret, 'dbname')
+    const dbUser = ecs.Secret.fromSecretsManager(dbSecret, 'username')
+    const dbPass = ecs.Secret.fromSecretsManager(dbSecret, 'password')
+    const dbHost = ecs.Secret.fromSecretsManager(dbSecret, 'host')
+    const dbPort = ecs.Secret.fromSecretsManager(dbSecret, 'port')
     console.log(dbUser)
     taskDef.addContainer('AppContainer', {
       image: ContainerImage.fromRegistry(Config.ecs.imageName),
       environment: {
-        DB_TYPE: 'postgres',
-        DB_SSL: 'false',
-        DB_PORT: '5432',
-        DB_NAME: 'wikijs',
+        DB_TYPE: `${dbType}`,
+        DB_NAME: `${dbname}`,
         DB_USER: `${dbUser}`,
-        DB_HOST: dbEndpoint,
+        DB_PASS: `${dbPass}`,
+        DB_PORT: `${dbPort}`,
+        DB_HOST: `${dbHost}`,
+        DB_SSL: 'false',
       },
       secrets: {
         DB_PASS: ecs.Secret.fromSecretsManager(dbSecret, 'password'),
