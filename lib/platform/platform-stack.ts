@@ -45,11 +45,13 @@ export class PlatformStack extends Stack {
 
     // ECS Task Definition
     const taskDef = new FargateTaskDefinition(this, 'TaskDef', {
+      family: `${Config.ecs.repoName}`,
       memoryLimitMiB: Config.ecs.memoryLimitMiB,
       cpu: Config.ecs.cpu,
       executionRole: taskExecutionRole,
     });
-    
+    const dbUser = ecs.Secret.fromSecretsManager(dbSecret, 'password')
+    console.log(dbUser)
     taskDef.addContainer('AppContainer', {
       image: ContainerImage.fromRegistry(Config.ecs.imageName),
       environment: {
@@ -57,7 +59,7 @@ export class PlatformStack extends Stack {
         DB_SSL: 'false',
         DB_PORT: '5432',
         DB_NAME: 'wikijs',
-        DB_USER: 'wikijs',
+        DB_USER: `${dbUser}`,
         DB_HOST: dbEndpoint,
       },
       secrets: {
@@ -93,6 +95,7 @@ export class PlatformStack extends Stack {
     listener.addTargets('EcsTargets', {
       port: Config.ecs.elbPort,
       targets: [new FargateService(this, 'Service', {
+        serviceName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}`,
         cluster,
         taskDefinition: taskDef,
         desiredCount: Config.ecs.desiredCount,
