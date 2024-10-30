@@ -1,0 +1,9 @@
+{
+    "Name": "/aws/service/ecs/optimized-ami/amazon-linux-2/recommended",
+    "Type": "String",
+    "Value": "{\"ecs_agent_version\":\"1.87.1\",\"ecs_runtime_version\":\"Docker version 25.0.6\",\"image_id\":\"ami-0306d3b0d586e9a39\",\"image_name\":\"amzn2-ami-ecs-hvm-2.0.20241023-x86_64-ebs\",\"image_version\":\"2.0.20241023\",\"os\":\"Amazon Linux 2\",\"schema_version\":1,\"source_image_name\":\"amzn2-ami-minimal-hvm-2.0.20241014.0-x86_64-ebs\"}",
+    "Version": 169,
+    "LastModifiedDate": "2024-10-25T17:05:57.926000+02:00",
+    "ARN": "arn:aws:ssm:eu-west-1::parameter/aws/service/ecs/optimized-ami/amazon-linux-2/recommended",
+    "DataType": "text"
+}

@@ -1,0 +1,36 @@
+{
+    "account": {
+        "prefix": "mw",
+        "keyPrefix": "platform",
+        "region": "eu-west-1",
+        "notificationEndpoint": "strain.detente0c@icloud.com"
+    },
+    "ec2": {
+        "keyName": "bastion_keypair",
+        "keySuffix": "bastion",
+        "device": "/dev/sda1", 
+        "volumeSize": 20,
+        "volumeType": "gp3"
+    },
+    "rds": {
+        "dbType": "postgres",
+        "dbID": "wikijs",
+        "username": "postgres"
+    },
+    "github": {
+        "repoOwner":"umutykaya",
+        "repoName": "platform"
+    },
+    "ecs": {
+        "repoName": "wikijs",
+        "containerName": "wikijs",
+        "imageName": "requarks/wiki:2",
+        "desiredCount": 1,
+        "memoryLimitMiB": 512,
+        "cpu": 256,
+        "containerPort": 3000,
+        "elbPort": 80,
+        "volumeSize": 20,
+        "volumeType": "gp3"
+    }
+}

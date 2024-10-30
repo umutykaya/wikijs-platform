@@ -1,0 +1,68 @@
+import { Stack, StackProps, SecretValue } from 'aws-cdk-lib';
+import { Construct } from 'constructs';
+import { CodePipeline, CodePipelineSource, CodeBuildStep } from 'aws-cdk-lib/pipelines';
+import { Repository } from 'aws-cdk-lib/aws-ecr';
+import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import * as Config from "../../config.json";
+
+export class PipelineStack extends Stack {
+  constructor(scope: Construct, id: string, props?: StackProps) {
+    super(scope, id, props);
+
+    // Define ECR repository
+    const ecrRepo = Repository.fromRepositoryName(this, 'EcrRepo', Config.ecs.repoName);
+
+    // Define CodePipeline with synthesis step
+    const pipeline = new CodePipeline(this, 'Pipeline', {
+      pipelineName: `${Config.account.prefix}-Pipeline`,
+      synth: new CodeBuildStep('Synth', {
+        input: CodePipelineSource.gitHub(`${Config.github.repoOwner}/${Config.github.repoName}`, 'master', {
+          authentication: SecretValue.secretsManager('GITHUB_TOKEN'),
+        }),
+        commands: [
+          'npm install',
+          'npm install aws-cdk-lib @types/node ts-node typescript --save-dev',  // Install critical packages
+          'npx cdk synth', // Synthesize CDK stack
+        ],
+      }),
+    });
+
+    // Define a role with ECR permissions for the Docker build
+    const dockerBuildRole = new Role(this, 'DockerBuildRole', {
+      assumedBy: new ServicePrincipal('codebuild.amazonaws.com'),
+    });
+    dockerBuildRole.addToPolicy(new PolicyStatement({
+      actions: [
+        "ecr:GetAuthorizationToken",
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:PutImage",
+        "ecr:CompleteLayerUpload",
+      ],
+      resources: [`${ecrRepo.repositoryArn}`, `${ecrRepo.repositoryArn}/*`],
+    }));
+
+    // Define Docker build step with the custom role
+    const dockerBuild = new CodeBuildStep('DockerBuild', {
+      commands: [
+        `$(aws ecr get-login-password --region ${Config.account.region}) | docker login --username AWS --password-stdin ${ecrRepo.repositoryUri}`,
+        `docker build -t ${ecrRepo.repositoryUri}:latest .`,
+        `docker push ${ecrRepo.repositoryUri}:latest`,
+      ],
+      role: dockerBuildRole,  // Assign custom role with ECR permissions
+    });
+
+    // Add Docker build as a pre-deployment step
+    pipeline.addWave('BuildAndDeployWave', {
+      pre: [dockerBuild],
+      post: [
+        new CodeBuildStep('Deploy', {
+          commands: [
+            'npm install',  // Reinstall dependencies before deployment
+            'npm install aws-cdk-lib @types/node ts-node typescript --save-dev',  // Reinstall critical packages
+            'npx cdk deploy PipelineStack --require-approval never',  // Deploy CDK stack
+          ],
+        }),
+      ],
+    });
+  }
+}
