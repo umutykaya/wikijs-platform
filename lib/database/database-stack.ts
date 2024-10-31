@@ -16,7 +16,7 @@ import {
   Credentials,
 } from 'aws-cdk-lib/aws-rds';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
-import { StringParameter, ParameterTier } from 'aws-cdk-lib/aws-ssm';
+import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import * as Config from "../../config.json";
 
 export class DatabaseStack extends Stack {
@@ -32,7 +32,7 @@ export class DatabaseStack extends Stack {
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
     const myIp = Config.ec2.ipRule.myIp;
     
-    const username = `${Config.rds.dbName}`;
+    const username = Config.rds.dbName;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
 
     // VPC Endpoint for Secrets Manager

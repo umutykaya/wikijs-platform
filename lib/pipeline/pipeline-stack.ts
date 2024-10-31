@@ -49,7 +49,8 @@ export class PipelineStack extends Stack {
         `export ECR_PASSWORD=$(aws ecr get-login-password --region ${this.region})`,
         `docker login --username AWS --password $ECR_PASSWORD ${ecrRepo.repositoryUri}`,
         `DB_PASS=$(jq -r '.rds.dbPass' config.json)`,
-        `docker build --build-arg DB_PASS=$DB_PASS -t my-image .`,
+        `docker build --build-arg DB_PASS=$DB_PASS -t ${ecrRepo.repositoryName} .`,
+        `docker tag ${ecrRepo.repositoryName}:latest ${ecrRepo.repositoryUri}:latest`,
         `docker push ${ecrRepo.repositoryUri}:latest`,
       ],
       role: dockerBuildRole,  // Assign custom role with ECR permissions

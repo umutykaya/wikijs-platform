@@ -24,7 +24,7 @@ import {
 } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
-import { Role, ServicePrincipal, PolicyStatement, ManagedPolicy } from 'aws-cdk-lib/aws-iam';  
+import { Role, ServicePrincipal, PolicyStatement, ManagedPolicy } from 'aws-cdk-lib/aws-iam';
 import * as Config from "../../config.json";
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
@@ -62,7 +62,7 @@ export class PlatformStack extends Stack {
       vpc,
       containerInsights: true,
     });
-    
+
     // Define Cloud Map namespace (Private DNS)
     const namespace = new PrivateDnsNamespace(this, 'ServiceNamespace', {
       name: Config.ecs.namespace,  // Adjust the namespace name as needed
@@ -75,7 +75,9 @@ export class PlatformStack extends Stack {
     });
 
     // This AmazonECSTaskExecutionRolePolicy is only needed for the first deployment in the account
-    role.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AmazonECSTaskExecutionRolePolicy'));
+    role.addManagedPolicy(
+      ManagedPolicy.fromAwsManagedPolicyName('service-role/AmazonECSTaskExecutionRolePolicy')
+    );
 
     role.addToPolicy(new PolicyStatement({
       actions: ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"],
@@ -110,7 +112,7 @@ export class PlatformStack extends Stack {
       }),
     });
 
-    const environmentParameters =  {
+    const environmentParameters = {
       DB_TYPE: Config.rds.dbType,
       DB_NAME: Config.rds.dbName,
       DB_USER: Config.rds.dbUser,
@@ -125,7 +127,7 @@ export class PlatformStack extends Stack {
       environment: environmentParameters,
       logging: logDriver,
       portMappings: [{ containerPort: Config.ecs.containerPort, protocol: ecs.Protocol.TCP }],
-      stopTimeout: Duration.minutes(2), 
+      stopTimeout: Duration.minutes(2),
     });
 
     const ecsTaskSecurityGroup = new SecurityGroup(this, 'EcsTaskSecurityGroup', {
@@ -148,12 +150,12 @@ export class PlatformStack extends Stack {
         name: Config.ecs.repoName,  // Service name within the namespace
         cloudMapNamespace: namespace,
       },
-      healthCheckGracePeriod: Duration.minutes(5), 
+      healthCheckGracePeriod: Duration.minutes(5),
       desiredCount: Config.ecs.desiredCount,
       securityGroups: [ecsTaskSecurityGroup],
       vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
     });
-    
+
     // Optional: Apply removal policy to other resources
     namespace.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
@@ -194,13 +196,11 @@ export class PlatformStack extends Stack {
       vpcSubnets: { subnetType: SubnetType.PUBLIC },
     });
 
-
     const logBucket = new Bucket(this, 'AccessLogsBucket', {
       removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
     });
     applicationLoadbalancer.logAccessLogs(logBucket);
-
 
     applicationLoadbalancer.addListener('HttpListener', {
       port: Config.ecs.elbPort,
