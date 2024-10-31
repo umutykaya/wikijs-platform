@@ -142,7 +142,25 @@ export class PlatformStack extends Stack {
       vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
     });
 
+    // Configure auto-scaling
+    const scalableTarget = fargateService.autoScaleTaskCount({
+      minCapacity: Config.ecs.minCapacity,
+      maxCapacity: Config.ecs.maxCapacity,
+    });
 
+    // Scale based on CPU usage
+    scalableTarget.scaleOnCpuUtilization('CpuScaling', {
+      targetUtilizationPercent: Config.ecs.scaleOnCpuUtilization,
+      scaleInCooldown: Duration.seconds(60),
+      scaleOutCooldown: Duration.seconds(60),
+    });
+
+    // Scale based on memory usage (optional)
+    scalableTarget.scaleOnMemoryUtilization('MemoryScaling', {
+      targetUtilizationPercent: Config.ecs.scaleOnMemoryUtilization,
+      scaleInCooldown: Duration.seconds(60),
+      scaleOutCooldown: Duration.seconds(60),
+    });
 
     const elbSecurityGroup = new SecurityGroup(this, 'ElbSecurityGroup', {
       vpc,
@@ -187,6 +205,7 @@ export class PlatformStack extends Stack {
       targets: [fargateService],
       healthCheck: {
         path: '/health',
+        healthyHttpCodes: '200-499',
         interval: Duration.seconds(30),
         timeout: Duration.seconds(20),
         healthyThresholdCount: 3,
