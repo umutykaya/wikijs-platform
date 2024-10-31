@@ -8,6 +8,7 @@ import {
   LogDriver,
 } from 'aws-cdk-lib/aws-ecs';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
+import { PrivateDnsNamespace } from 'aws-cdk-lib/aws-servicediscovery';
 import {
   Vpc,
   SubnetType,
@@ -23,7 +24,7 @@ import {
 } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
-import { Role, ServicePrincipal, PolicyStatement } from 'aws-cdk-lib/aws-iam';  // Add ManagedPolicy if needed
+import { Role, ServicePrincipal, PolicyStatement, ManagedPolicy } from 'aws-cdk-lib/aws-iam';  
 import * as Config from "../../config.json";
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
@@ -61,14 +62,20 @@ export class PlatformStack extends Stack {
       vpc,
       containerInsights: true,
     });
+    
+    // Define Cloud Map namespace (Private DNS)
+    const namespace = new PrivateDnsNamespace(this, 'ServiceNamespace', {
+      name: Config.ecs.namespace,  // Adjust the namespace name as needed
+      vpc,
+    });
 
-    const role = new Role(this, 'WikijsTaskExecutionRole', {
-      roleName: 'WikijsTaskExecutionRole',
+    const role = new Role(this, 'TaskExecutionRole', {
+      roleName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-TaskExecutionRole`,
       assumedBy: new ServicePrincipal('ecs-tasks.amazonaws.com')
     });
 
     // This AmazonECSTaskExecutionRolePolicy is only needed for the first deployment in the account
-    // role.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AmazonECSTaskExecutionRolePolicy'));
+    role.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AmazonECSTaskExecutionRolePolicy'));
 
     role.addToPolicy(new PolicyStatement({
       actions: ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"],
@@ -95,7 +102,7 @@ export class PlatformStack extends Stack {
     });
 
     const logDriver = LogDriver.awsLogs({
-      streamPrefix: "WikiLogs",
+      streamPrefix: Config.ecs.streamPrefix,
       logGroup: new LogGroup(this, "LogGroup", {
         logGroupName: `/ecs/${Config.ecs.repoName}`,
         retention: RetentionDays.ONE_WEEK,
@@ -104,12 +111,12 @@ export class PlatformStack extends Stack {
     });
 
     const environmentParameters =  {
-      DB_TYPE: "postgres",
-      DB_NAME: "wikijs",
-      DB_USER: "postgres",
-      DB_PORT: "5432",
-      DB_HOST: "mw-db-cluster.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",
-      DB_SSL: 'false',
+      DB_TYPE: Config.rds.dbType,
+      DB_NAME: Config.rds.dbName,
+      DB_USER: Config.rds.dbUser,
+      DB_PORT: Config.rds.dbPort,
+      DB_HOST: Config.rds.dbHost,
+      DB_SSL: Config.rds.dbSsl,
     };
 
     taskDef.addContainer('AppContainer', {
@@ -118,7 +125,7 @@ export class PlatformStack extends Stack {
       environment: environmentParameters,
       logging: logDriver,
       portMappings: [{ containerPort: Config.ecs.containerPort, protocol: ecs.Protocol.TCP }],
-      stopTimeout: Duration.minutes(2), // increase as needed
+      stopTimeout: Duration.minutes(2), 
     });
 
     const ecsTaskSecurityGroup = new SecurityGroup(this, 'EcsTaskSecurityGroup', {
@@ -137,11 +144,18 @@ export class PlatformStack extends Stack {
       serviceName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}`,
       cluster,
       taskDefinition: taskDef,
-      healthCheckGracePeriod: Duration.minutes(5), // increase as needed
+      cloudMapOptions: {
+        name: Config.ecs.repoName,  // Service name within the namespace
+        cloudMapNamespace: namespace,
+      },
+      healthCheckGracePeriod: Duration.minutes(5), 
       desiredCount: Config.ecs.desiredCount,
       securityGroups: [ecsTaskSecurityGroup],
       vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
     });
+    
+    // Optional: Apply removal policy to other resources
+    namespace.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
     // Configure auto-scaling
     const scalableTarget = fargateService.autoScaleTaskCount({
@@ -165,8 +179,8 @@ export class PlatformStack extends Stack {
 
     const elbSecurityGroup = new SecurityGroup(this, 'ElbSecurityGroup', {
       vpc,
-      securityGroupName: 'wikijs-elb',
-      description: 'Security group for WikiJS ELB',
+      securityGroupName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-LB-SG`,
+      description: 'Security group for ECS Task to ELB',
       allowAllOutbound: true,
     });
     elbSecurityGroup.addIngressRule(Peer.anyIpv4(), Port.tcp(Config.ecs.elbPort), 'Allow HTTP traffic');
@@ -223,7 +237,7 @@ export class PlatformStack extends Stack {
     new ARecord(this, 'AliasRecord', {
       zone: hostedZone,
       target: RecordTarget.fromAlias(new LoadBalancerTarget(applicationLoadbalancer)),
-      recordName: 'wiki', // Set the subdomain or leave blank for root domain
+      recordName: Config.route53.recordName, // Set the subdomain or leave blank for root domain
     });
   }
 }

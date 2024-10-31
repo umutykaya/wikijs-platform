@@ -17,20 +17,26 @@
     },
     "rds": {
         "dbType": "postgres",
+        "dbName": "wikijs",
         "dbID": "wikijs",
-        "username": "postgres"
+        "dbPort": "5432",
+        "dbUser": "postgres",
+        "dbHost": "mw-db-cluster.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",
+        "dbSsl": "false"
     },
     "github": {
         "repoOwner":"umutykaya",
         "repoName": "platform"
     },
     "ecs": {
-        "repoName": "wikijs",
+        "namespace":"wiki.local",
         "containerName": "wikijs",
         "imageName": "requarks/wiki:2",
         "memoryLimitMiB": 512,
         "cpu": 256,
         "ephemeralStoraGiB": 100,
+        "repoName": "wikijs",
+        "streamPrefix": "WikiLogs",
         "desiredCount": 1,
         "desiredCapacity": 1,
         "minCapacity": 1,
@@ -42,6 +48,9 @@
         "sslPort": 443,
         "volumeSize": 20,
         "volumeType": "gp3"
+    },
+    "route53": {
+        "recordName": "wiki"
     },
     "certificate": {
         "domainName": "mountwave.store"
