@@ -86,6 +86,7 @@ export class PlatformStack extends Stack {
       memoryLimitMiB: Config.ecs.memoryLimitMiB,
       cpu: Config.ecs.cpu,
       executionRole: role,
+      ephemeralStorageGiB: Config.ecs.ephemeralStoraGiB,
     });
 
     const ecrRepo = Repository.fromRepositoryAttributes(this, 'ImportedRepo', {

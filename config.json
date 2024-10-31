@@ -30,6 +30,7 @@
         "imageName": "requarks/wiki:2",
         "memoryLimitMiB": 512,
         "cpu": 256,
+        "ephemeralStoraGiB": 100,
         "desiredCount": 1,
         "desiredCapacity": 1,
         "minCapacity": 1,
