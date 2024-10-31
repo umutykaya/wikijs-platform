@@ -27,38 +27,65 @@ export class BastionStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
-    const { vpc, publicSubnets } = this.importVpc();
+    const { vpc, privateSubnets } = this.importVpc();
     const securityGroup = this.createSecurityGroup(vpc);
     const role = this.createInstanceRole();
     const userData = this.loadUserDataFromFile('./helper/configuration.sh');
-    this.createBastionInstance(vpc, securityGroup, role, userData, publicSubnets);
+    this.createBastionInstance(vpc, securityGroup, role, userData, privateSubnets);
   }
 
-  private importVpc(): { vpc: IVpc; publicSubnets: ISubnet[] } {
+  // private importVpc(): { vpc: IVpc; publicSubnets: ISubnet[] } {
+  //   const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
+  //   const publicSubnet1Id = StringParameter.valueFromLookup(this, 'public-subnet-1-id');
+  //   const publicSubnet2Id = StringParameter.valueFromLookup(this, 'public-subnet-2-id');
+  //   const publicSubnetRT1Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table1-id');
+  //   const publicSubnetRT2Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table2-id');
+  //   const vpc = Vpc.fromVpcAttributes(this, 'VPC', {
+  //     vpcId,
+  //     availabilityZones: ['eu-west-1a', 'eu-west-1b'],
+  //     publicSubnetIds: [publicSubnet1Id, publicSubnet2Id],
+  //   });
+
+  //   const publicSubnet1 = Subnet.fromSubnetAttributes(this, 'PublicSubnet1', {
+  //     subnetId: publicSubnet1Id,
+  //     availabilityZone: 'eu-west-1a',
+  //     routeTableId: publicSubnetRT1Id,
+  //   });
+
+  //   const publicSubnet2 = Subnet.fromSubnetAttributes(this, 'PublicSubnet2', {
+  //     subnetId: publicSubnet2Id,
+  //     availabilityZone: 'eu-west-1b',
+  //     routeTableId: publicSubnetRT2Id,
+  //   });
+
+  //   return { vpc, publicSubnets: [publicSubnet1, publicSubnet2] };
+  // }
+
+  private importVpc(): { vpc: IVpc; privateSubnets: ISubnet[] } {
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
-    const publicSubnet1Id = StringParameter.valueFromLookup(this, 'public-subnet-1-id');
-    const publicSubnet2Id = StringParameter.valueFromLookup(this, 'public-subnet-2-id');
-    const publicSubnetRT1Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table1-id');
-    const publicSubnetRT2Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table2-id');
+    const privateSubnet1Id = StringParameter.valueFromLookup(this, 'private-subnet-1-id');
+    const privateSubnet2Id = StringParameter.valueFromLookup(this, 'private-subnet-2-id');
+    const privateSubnetRT1Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table1-id');
+    const privateSubnetRT2Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table2-id');
     const vpc = Vpc.fromVpcAttributes(this, 'VPC', {
       vpcId,
       availabilityZones: ['eu-west-1a', 'eu-west-1b'],
-      publicSubnetIds: [publicSubnet1Id, publicSubnet2Id],
+      privateSubnetIds: [privateSubnet1Id, privateSubnet2Id],
     });
 
-    const publicSubnet1 = Subnet.fromSubnetAttributes(this, 'PublicSubnet1', {
-      subnetId: publicSubnet1Id,
+    const privateSubnet1 = Subnet.fromSubnetAttributes(this, 'privateSubnet1', {
+      subnetId: privateSubnet1Id,
       availabilityZone: 'eu-west-1a',
-      routeTableId: publicSubnetRT1Id,
+      routeTableId: privateSubnetRT1Id,
     });
 
-    const publicSubnet2 = Subnet.fromSubnetAttributes(this, 'PublicSubnet2', {
-      subnetId: publicSubnet2Id,
+    const privateSubnet2 = Subnet.fromSubnetAttributes(this, 'privateSubnet2', {
+      subnetId: privateSubnet2Id,
       availabilityZone: 'eu-west-1b',
-      routeTableId: publicSubnetRT2Id,
+      routeTableId: privateSubnetRT2Id,
     });
 
-    return { vpc, publicSubnets: [publicSubnet1, publicSubnet2] };
+    return { vpc, privateSubnets: [privateSubnet1, privateSubnet2] };
   }
 
   private createSecurityGroup(vpc: IVpc): SecurityGroup {
@@ -96,7 +123,7 @@ export class BastionStack extends Stack {
     securityGroup: SecurityGroup,
     role: Role,
     userData: UserData,
-    publicSubnets: ISubnet[],
+    privateSubnets: ISubnet[],
   ): Instance {
     // Retrieve the latest Amazon Linux 2 ECS-optimized AMI ID from SSM
     const amiParameter = StringParameter.valueForStringParameter(
@@ -119,7 +146,7 @@ export class BastionStack extends Stack {
       blockDevices: [rootVolume],
       vpc,
       vpcSubnets: {
-        subnets: publicSubnets,
+        subnets: privateSubnets,
       },
       securityGroup,
       role,

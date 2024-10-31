@@ -72,5 +72,7 @@
   },
   "ssm:account=585008043730:parameterName=vpc-cidr-block:region=eu-west-1": "10.0.0.0/16",
   "ssm:account=585008043730:parameterName=private-subnet-1-id:region=eu-west-1": "subnet-0e3f81cff517f7010",
-  "ssm:account=585008043730:parameterName=private-subnet-2-id:region=eu-west-1": "subnet-02fcee1261a04e538"
+  "ssm:account=585008043730:parameterName=private-subnet-2-id:region=eu-west-1": "subnet-02fcee1261a04e538",
+  "ssm:account=585008043730:parameterName=private-subnet-route-table1-id:region=eu-west-1": "rtb-07d2ce8ad06775fac",
+  "ssm:account=585008043730:parameterName=private-subnet-route-table2-id:region=eu-west-1": "rtb-046022d98b51505e2"
 }

@@ -2,6 +2,7 @@ import { Stack, StackProps, SecretValue, RemovalPolicy } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { CodePipeline, CodePipelineSource, CodeBuildStep } from 'aws-cdk-lib/pipelines';
 import { Repository } from 'aws-cdk-lib/aws-ecr';
+import { StringParameter, ParameterTier, } from 'aws-cdk-lib/aws-ssm';
 import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import * as Config from "../../config.json";
 
@@ -14,6 +15,14 @@ export class PipelineStack extends Stack {
       repositoryName: `${Config.ecs.repoName}`,
       imageScanOnPush: true,
       removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    // Store VPC CIDR block in SSM Parameter
+    new StringParameter(this, 'VpcCidrBlockParameter', {
+      description: 'CIDR block for the created VPC',
+      parameterName: `/config/${Config.account.prefix}/${Config.account.keyPrefix}/${Config.ecs.repoName}/ecs/repoName`,
+      stringValue: ecrRepo.repositoryName,
+      tier: ParameterTier.STANDARD,
     });
 
     // Define CodePipeline with synthesis step

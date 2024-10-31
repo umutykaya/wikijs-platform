@@ -1,4 +1,4 @@
-import { RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
+import { RemovalPolicy, Stack, StackProps, CfnResource, Duration } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import {
   Cluster,
@@ -16,6 +16,7 @@ import {
   Port,
   Peer,
   InterfaceVpcEndpointAwsService,
+  GatewayVpcEndpointAwsService,
   // Subnet,
 } from 'aws-cdk-lib/aws-ec2';
 import {
@@ -23,6 +24,7 @@ import {
   ApplicationProtocol,
   ListenerAction,
 } from 'aws-cdk-lib/aws-elasticloadbalancingv2';
+import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import { Role, ServicePrincipal, ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import * as Config from "../../config.json";
@@ -31,77 +33,48 @@ import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import { ARecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { Repository } from 'aws-cdk-lib/aws-ecr';
 import { HostedZone } from 'aws-cdk-lib/aws-route53';
+import { Bucket } from 'aws-cdk-lib/aws-s3';
 import { LoadBalancerTarget } from 'aws-cdk-lib/aws-route53-targets';
 import { FileSystem } from 'aws-cdk-lib/aws-efs';
+import { LoadBalancer } from 'aws-cdk-lib/aws-elasticloadbalancing';
 
 export class PlatformStack extends Stack {
   constructor(scope: Construct, id: string, dbSecret: Secret, props?: StackProps) {
     super(scope, id, props);
 
     const vpc = this.createVpcWithEcrEndpoints();
-    const fileSystem = this.createEfs(vpc);
+    // const fileSystem = this.createEfs(vpc);
     const cluster = this.createEcsCluster(vpc);
+    const { fileSystem, efsSecurityGroup } = this.createEfs(vpc);
     const taskExecutionRole = this.createTaskExecutionRole(fileSystem, dbSecret);
     const taskDef = this.createEcsTaskDefinition(taskExecutionRole, fileSystem, dbSecret);
-    const { lb, elbSecurityGroup } = this.createLoadBalancer(vpc);
-    this.setupListeners(lb, taskDef, cluster, elbSecurityGroup);
-    this.createRoute53Record(lb);
+    const fargateService = this.createEcsService(vpc, taskDef, efsSecurityGroup, cluster);
+    const loadbalancer = this.createLoadBalancer(vpc);
+    this.createLogBucket(loadbalancer);
+    this.setupListeners(loadbalancer, fargateService);
+    this.createRoute53Record(loadbalancer);
   }
-
-
 
   private createVpcWithEcrEndpoints(): IVpc {
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     // Look up the VPC
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
-    // const vpcCidrBlock = StringParameter.valueFromLookup(this, 'vpc-cidr-block'); // Ensure CIDR block parameter exists
-    // const privateSubnet1Id = StringParameter.valueFromLookup(this, 'private-subnet-1-id');
-    // const privateSubnet2Id = StringParameter.valueFromLookup(this, 'private-subnet-2-id');
-    // const privateSubnetRT1Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table1-id');
-    // const privateSubnetRT2Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table2-id');
-
-    // const vpc = Vpc.fromVpcAttributes(this, 'VPC', {
-    //   vpcId,
-    //   vpcCidrBlock,  // Add vpcCidrBlock to ensure it's provided
-    //   availabilityZones: ['eu-west-1a', 'eu-west-1b'],
-    //   privateSubnetIds: [privateSubnet1Id, privateSubnet2Id],
-    // });
-
-    // const privateSubnet1 = Subnet.fromSubnetAttributes(this, 'PrivateSubnet1', {
-    //   subnetId: privateSubnet1Id,
-    //   availabilityZone: 'eu-west-1a',
-    //   routeTableId: privateSubnetRT1Id,
-    // });
-
-    // const privateSubnet2 = Subnet.fromSubnetAttributes(this, 'PrivateSubnet2', {
-    //   subnetId: privateSubnet2Id,
-    //   availabilityZone: 'eu-west-1b',
-    //   routeTableId: privateSubnetRT2Id,
-    // });
 
     // Add VPC Endpoints for Amazon ECR API and Docker to allow private ECR access
-    vpc.addInterfaceEndpoint('EcrApiEndpoint', { 
+    const ecrApiEndpoint = vpc.addInterfaceEndpoint('EcrApiEndpoint', {
       service: InterfaceVpcEndpointAwsService.ECR,
       subnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
       privateDnsEnabled: false,
     });
-    vpc.addInterfaceEndpoint('EcrDockerEndpoint', { 
+    const ecrDockerEndpoint = vpc.addInterfaceEndpoint('EcrDockerEndpoint', {
       service: InterfaceVpcEndpointAwsService.ECR_DOCKER,
       subnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
       privateDnsEnabled: false,
     });
 
+    (ecrApiEndpoint.node.defaultChild as CfnResource).applyRemovalPolicy(RemovalPolicy.DESTROY);
+    (ecrDockerEndpoint.node.defaultChild as CfnResource).applyRemovalPolicy(RemovalPolicy.DESTROY);
     return vpc;
-  }
-
-  private createEfs(vpc: IVpc): FileSystem {
-    return new FileSystem(this, 'WikiFileSystem', {
-      fileSystemName: `${Config.account.prefix}-${Config.account.keyPrefix}`,
-      vpc,
-      encrypted: true,
-      vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
-      removalPolicy: RemovalPolicy.DESTROY,
-    });
   }
 
   private createEcsCluster(vpc: IVpc): Cluster {
@@ -117,7 +90,7 @@ export class PlatformStack extends Stack {
       roleName: 'WikijsTaskExecutionRole',
       assumedBy: new ServicePrincipal('ecs-tasks.amazonaws.com'),
     });
-    
+
     // This AmazonECSTaskExecutionRolePolicy is only needed for the first deployment in the account
     // role.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AmazonECSTaskExecutionRolePolicy'));
 
@@ -131,11 +104,19 @@ export class PlatformStack extends Stack {
       resources: [fileSystem.fileSystemArn],
     }));
 
+    // Permissions to pull images from Amazon ECR
+    role.addToPolicy(new PolicyStatement({
+      actions: ["ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage", "ecr:BatchCheckLayerAvailability"],
+      resources: [`arn:aws:ecr:${this.region}:${this.account}:repository/${Config.ecs.repoName}`],
+    }));
+
     fileSystem.grantRead(role);
     return role;
   }
 
   private createEcsTaskDefinition(role: Role, fileSystem: FileSystem, dbSecret: Secret): FargateTaskDefinition {
+    // const repoName = StringParameter.valueFromLookup(this, `/config/${Config.account.prefix}/${Config.account.keyPrefix}/ecs/repoName`);
+
     const taskDef = new FargateTaskDefinition(this, 'TaskDef', {
       family: `${Config.ecs.repoName}`,
       memoryLimitMiB: Config.ecs.memoryLimitMiB,
@@ -145,7 +126,9 @@ export class PlatformStack extends Stack {
 
     taskDef.addVolume({
       name: 'WikiFileSystemVolume',
-      efsVolumeConfiguration: { fileSystemId: fileSystem.fileSystemId },
+      efsVolumeConfiguration: {
+        fileSystemId: fileSystem.fileSystemId,
+      },
     });
 
     const ecrRepo = Repository.fromRepositoryAttributes(this, 'ImportedRepo', {
@@ -153,12 +136,23 @@ export class PlatformStack extends Stack {
       repositoryName: Config.ecs.repoName,
     });
 
+    const logDriver = ecs.LogDriver.awsLogs({
+      streamPrefix: "WikiLogs",
+      logGroup: new LogGroup(this, "LogGroup", {
+        logGroupName: `/ecs/${Config.ecs.repoName}`,
+        retention: RetentionDays.ONE_WEEK,
+        removalPolicy: RemovalPolicy.DESTROY,
+      }),
+    });
+
     const container = taskDef.addContainer('AppContainer', {
+      containerName: `${Config.ecs.repoName}`,
       image: ContainerImage.fromEcrRepository(ecrRepo),
       environment: this.createDbEnvironment(dbSecret),
-      secrets: { DB_PASS: ecs.Secret.fromSecretsManager(dbSecret, 'password') },
-      logging: LogDriver.awsLogs({ streamPrefix: 'WikiLogs' }),
+      // secrets: { DB_PASS: ecs.Secret.fromSecretsManager(dbSecret, 'password') },
+      logging: logDriver,
       portMappings: [{ containerPort: Config.ecs.containerPort, protocol: ecs.Protocol.TCP }],
+      stopTimeout: Duration.minutes(2), // increase as needed
     });
 
     container.addMountPoints({
@@ -168,6 +162,50 @@ export class PlatformStack extends Stack {
     });
 
     return taskDef;
+  }
+
+  private createEcsService(vpc: IVpc, taskDef: FargateTaskDefinition, efsSecurityGroup: SecurityGroup, cluster: Cluster): FargateService {
+    const ecsTaskSecurityGroup = new SecurityGroup(this, 'EcsTaskSecurityGroup', {
+      vpc,
+      description: 'Security group for ECS tasks to access EFS',
+      allowAllOutbound: true,
+    });
+
+    efsSecurityGroup.addIngressRule(ecsTaskSecurityGroup, Port.tcp(2049), 'Allow NFS access from ECS tasks');
+
+    return new FargateService(this, 'EcsService', {
+      serviceName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}`,
+      cluster,
+      taskDefinition: taskDef,
+      healthCheckGracePeriod: Duration.minutes(5), // increase as needed
+      desiredCount: Config.ecs.desiredCount,
+      securityGroups: [ecsTaskSecurityGroup],
+    });
+  }
+
+  private createEfs(vpc: IVpc) {
+    // Security group for EFS
+    const efsSecurityGroup = new SecurityGroup(this, 'EfsSecurityGroup', {
+      vpc,
+      description: 'Security group for EFS to allow NFS access from ECS tasks',
+      allowAllOutbound: true,
+    });
+
+    // Allow inbound NFS access from ECS tasks
+    efsSecurityGroup.addIngressRule(Peer.anyIpv4(), Port.tcp(2049), 'Allow NFS access from ECS tasks');
+    // Ensure only the ECS tasks security group has access to EFS, enhancing security
+
+    // Create the EFS file system with the security group attached
+    const fileSystem = new FileSystem(this, 'WikiFileSystem', {
+      fileSystemName: `${Config.account.prefix}-${Config.account.keyPrefix}`,
+      vpc,
+      encrypted: true,
+      vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
+      removalPolicy: RemovalPolicy.DESTROY,
+      securityGroup: efsSecurityGroup,
+    });
+
+    return { fileSystem, efsSecurityGroup };
   }
 
   private createDbEnvironment(dbSecret: Secret) {
@@ -181,7 +219,7 @@ export class PlatformStack extends Stack {
     };
   }
 
-  private createLoadBalancer(vpc: IVpc) {
+  private createLoadBalancer(vpc: IVpc): ApplicationLoadBalancer {
     const elbSecurityGroup = new SecurityGroup(this, 'ElbSecurityGroup', {
       vpc,
       securityGroupName: 'wikijs-elb',
@@ -191,18 +229,25 @@ export class PlatformStack extends Stack {
     elbSecurityGroup.addIngressRule(Peer.anyIpv4(), Port.tcp(80), 'Allow HTTP traffic');
     elbSecurityGroup.addIngressRule(Peer.anyIpv4(), Port.tcp(443), 'Allow HTTPS traffic');
 
-    const lb = new ApplicationLoadBalancer(this, 'LB', {
+    return new ApplicationLoadBalancer(this, 'LB', {
       loadBalancerName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-LB`,
       vpc,
       securityGroup: elbSecurityGroup,
       internetFacing: true,
       vpcSubnets: { subnetType: SubnetType.PUBLIC },
     });
-
-    return { lb, elbSecurityGroup };
   }
 
-  private setupListeners(lb: ApplicationLoadBalancer, taskDef: FargateTaskDefinition, cluster: Cluster, elbSecurityGroup: SecurityGroup) {
+  private createLogBucket(loadbalancer: ApplicationLoadBalancer): Bucket {
+    const logBucket = new Bucket(this, 'AccessLogsBucket', {
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+    loadbalancer.logAccessLogs(logBucket);
+    return logBucket;
+  }
+
+  private setupListeners(lb: ApplicationLoadBalancer, fargateService: FargateService) {
     lb.addListener('HttpListener', {
       port: 80,
       protocol: ApplicationProtocol.HTTP,
@@ -218,14 +263,14 @@ export class PlatformStack extends Stack {
 
     httpsListener.addTargets('EcsTargets', {
       port: Config.ecs.elbPort,
-      targets: [new FargateService(this, 'Service', {
-        serviceName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}`,
-        cluster,
-        taskDefinition: taskDef,
-        desiredCount: Config.ecs.desiredCount,
-        securityGroups: [elbSecurityGroup],
-      })],
-      healthCheck: { path: '/' },
+      targets: [fargateService],
+      healthCheck: {
+        path: '/health',
+        interval: Duration.seconds(30),
+        timeout: Duration.seconds(20),
+        healthyThresholdCount: 3,
+        unhealthyThresholdCount: 5,
+      },
     });
 
     lb.connections.allowFromAnyIpv4(Port.tcp(Config.ecs.elbPort), 'Allow traffic to Load Balancer');
