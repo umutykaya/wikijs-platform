@@ -16,7 +16,7 @@ import {
   Credentials,
 } from 'aws-cdk-lib/aws-rds';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
-import { StringParameter } from 'aws-cdk-lib/aws-ssm';
+import { StringParameter, ParameterTier } from 'aws-cdk-lib/aws-ssm';
 import * as Config from "../../config.json";
 
 export class DatabaseStack extends Stack {
@@ -32,7 +32,7 @@ export class DatabaseStack extends Stack {
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
     const myIp = Config.ec2.ipRule.myIp;
     
-    const username = `${Config.rds.username}`;
+    const username = `${Config.rds.dbName}`;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
 
     // VPC Endpoint for Secrets Manager
@@ -80,6 +80,15 @@ export class DatabaseStack extends Stack {
       },
       removalPolicy: RemovalPolicy.DESTROY,
     });
+
+    // Store VPC CIDR block in SSM Parameter
+    new StringParameter(this, 'DatabaseSecretPass', {
+      description: 'CIDR block for the created VPC',
+      parameterName: `/${Config.account.prefix}/${Config.account.keyPrefix}/${Config.ecs.repoName}/ecs/dbPass`,
+      stringValue: `${this.dbCredentialsSecret.secretValueFromJson('password')}`,
+      tier: ParameterTier.STANDARD,
+    });
+
 
     // Database cluster
     const dbID = `${Config.rds.dbID}`;

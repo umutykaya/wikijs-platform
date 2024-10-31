@@ -34,33 +34,6 @@ export class BastionStack extends Stack {
     this.createBastionInstance(vpc, securityGroup, role, userData, privateSubnets);
   }
 
-  // private importVpc(): { vpc: IVpc; publicSubnets: ISubnet[] } {
-  //   const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
-  //   const publicSubnet1Id = StringParameter.valueFromLookup(this, 'public-subnet-1-id');
-  //   const publicSubnet2Id = StringParameter.valueFromLookup(this, 'public-subnet-2-id');
-  //   const publicSubnetRT1Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table1-id');
-  //   const publicSubnetRT2Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table2-id');
-  //   const vpc = Vpc.fromVpcAttributes(this, 'VPC', {
-  //     vpcId,
-  //     availabilityZones: ['eu-west-1a', 'eu-west-1b'],
-  //     publicSubnetIds: [publicSubnet1Id, publicSubnet2Id],
-  //   });
-
-  //   const publicSubnet1 = Subnet.fromSubnetAttributes(this, 'PublicSubnet1', {
-  //     subnetId: publicSubnet1Id,
-  //     availabilityZone: 'eu-west-1a',
-  //     routeTableId: publicSubnetRT1Id,
-  //   });
-
-  //   const publicSubnet2 = Subnet.fromSubnetAttributes(this, 'PublicSubnet2', {
-  //     subnetId: publicSubnet2Id,
-  //     availabilityZone: 'eu-west-1b',
-  //     routeTableId: publicSubnetRT2Id,
-  //   });
-
-  //   return { vpc, publicSubnets: [publicSubnet1, publicSubnet2] };
-  // }
-
   private importVpc(): { vpc: IVpc; privateSubnets: ISubnet[] } {
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const privateSubnet1Id = StringParameter.valueFromLookup(this, 'private-subnet-1-id');

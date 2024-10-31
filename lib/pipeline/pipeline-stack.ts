@@ -17,14 +17,6 @@ export class PipelineStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    // Store VPC CIDR block in SSM Parameter
-    new StringParameter(this, 'VpcCidrBlockParameter', {
-      description: 'CIDR block for the created VPC',
-      parameterName: `/config/${Config.account.prefix}/${Config.account.keyPrefix}/${Config.ecs.repoName}/ecs/repoName`,
-      stringValue: ecrRepo.repositoryName,
-      tier: ParameterTier.STANDARD,
-    });
-
     // Define CodePipeline with synthesis step
     const pipeline = new CodePipeline(this, 'Pipeline', {
       pipelineName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-pipeline`,
@@ -51,13 +43,18 @@ export class PipelineStack extends Stack {
       resources: ["*"],
     }));
 
+    // Fetch DB_PASS parameter from SSM parameter store
+    const dbPass = StringParameter.valueForStringParameter(this,  `/${Config.account.prefix}/${Config.account.keyPrefix}/${Config.ecs.repoName}/ecs/dbPass`);
     // Define Docker build step with the custom role
     const dockerBuild = new CodeBuildStep('DockerBuild', {
       projectName: `${Config.account.prefix}-${Config.account.keyPrefix}-docker`,
+      env: {
+        DB_PASS: `${dbPass}`,
+      },
       commands: [
         `export ECR_PASSWORD=$(aws ecr get-login-password --region ${this.region})`,
         `docker login --username AWS --password $ECR_PASSWORD ${ecrRepo.repositoryUri}`,
-        `docker build -t ${ecrRepo.repositoryUri}:latest .`,
+        `docker build --build-arg DB_PASS=${dbPass} -t ${ecrRepo.repositoryUri}:latest .`,
         `docker push ${ecrRepo.repositoryUri}:latest`,
       ],
       role: dockerBuildRole,  // Assign custom role with ECR permissions
