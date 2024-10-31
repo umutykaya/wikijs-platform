@@ -2,7 +2,6 @@ import { Stack, StackProps, SecretValue, RemovalPolicy } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { CodePipeline, CodePipelineSource, CodeBuildStep } from 'aws-cdk-lib/pipelines';
 import { Repository } from 'aws-cdk-lib/aws-ecr';
-import { StringParameter, ParameterTier, } from 'aws-cdk-lib/aws-ssm';
 import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import * as Config from "../../config.json";
 
@@ -43,18 +42,14 @@ export class PipelineStack extends Stack {
       resources: ["*"],
     }));
 
-    // Fetch DB_PASS parameter from SSM parameter store
-    const dbPass = StringParameter.valueForStringParameter(this,  `/${Config.account.prefix}/${Config.account.keyPrefix}/${Config.ecs.repoName}/ecs/dbPass`);
     // Define Docker build step with the custom role
     const dockerBuild = new CodeBuildStep('DockerBuild', {
       projectName: `${Config.account.prefix}-${Config.account.keyPrefix}-docker`,
-      env: {
-        DB_PASS: `${dbPass}`,
-      },
       commands: [
         `export ECR_PASSWORD=$(aws ecr get-login-password --region ${this.region})`,
         `docker login --username AWS --password $ECR_PASSWORD ${ecrRepo.repositoryUri}`,
-        `docker build --build-arg DB_PASS=${dbPass} -t ${ecrRepo.repositoryUri}:latest .`,
+        `DB_PASS=$(jq -r '.rds.dbPass' config.json)`,
+        `docker build --build-arg DB_PASS=$DB_PASS -t my-image .`,
         `docker push ${ecrRepo.repositoryUri}:latest`,
       ],
       role: dockerBuildRole,  // Assign custom role with ECR permissions

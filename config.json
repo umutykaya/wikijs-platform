@@ -18,6 +18,7 @@
     "rds": {
         "dbType": "postgres",
         "dbName": "wikijs",
+        "dbPass": "ZhGdRdt5JQJDKUHA7sndyE2ZlW6aBxSd",
         "dbID": "wikijs",
         "dbPort": "5432",
         "dbUser": "postgres",

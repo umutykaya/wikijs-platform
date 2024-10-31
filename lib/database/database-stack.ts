@@ -81,15 +81,6 @@ export class DatabaseStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    // Store VPC CIDR block in SSM Parameter
-    new StringParameter(this, 'DatabaseSecretPass', {
-      description: 'CIDR block for the created VPC',
-      parameterName: `/${Config.account.prefix}/${Config.account.keyPrefix}/${Config.ecs.repoName}/ecs/dbPass`,
-      stringValue: `${this.dbCredentialsSecret.secretValueFromJson('password')}`,
-      tier: ParameterTier.STANDARD,
-    });
-
-
     // Database cluster
     const dbID = `${Config.rds.dbID}`;
     new DatabaseCluster(this, 'DatabaseCluster', {
