@@ -27,7 +27,7 @@ const databaseStack = new DatabaseStack(app, 'DatabaseStack', {
     }),
 });
 
-new PlatformStack(app, 'PlatformStack', databaseStack.clusterEndpoint, databaseStack.dbCredentialsSecret, {
+new PlatformStack(app, 'PlatformStack', databaseStack.dbCredentialsSecret, {
     env: {
         account: process.env.CDK_DEFAULT_ACCOUNT,
         region: process.env.CDK_DEFAULT_REGION

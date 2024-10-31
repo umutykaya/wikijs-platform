@@ -29,22 +29,25 @@ delete-key:
 	@echo "Key pair $(KEY_NAME) deleted and local file removed from $(SSH_DIR)"
 
 create-certificate:
-	@echo "Using Domain Name: $(DOMAIN_NAME) and Region: $(REGION)"
+	@echo "Requesting a wildcard certificate for *.$(DOMAIN_NAME) in region $(REGION)"
 	@if [ "$(DOMAIN_NAME)" = "null" ] || [ "$(REGION)" = "null" ]; then \
 		echo "Error: Domain Name or Region is missing in config.json."; \
 		exit 1; \
 	fi
-	@echo "Requesting ACM certificate..."
-	aws acm request-certificate --domain-name $(DOMAIN_NAME) --validation-method DNS --region $(REGION) \
-		--query 'CertificateArn' --output text > $(CERTIFICATE_ARN_FILE)
-	@echo "Certificate requested with ARN stored in $(CERTIFICATE_ARN_FILE)"
+	aws acm request-certificate \
+		--domain-name "*.$(DOMAIN_NAME)" \
+		--validation-method DNS \
+		--region $(REGION) \
+		--query 'CertificateArn' \
+		--output text > $(CERTIFICATE_ARN_FILE)
+	@echo "Wildcard certificate requested with ARN stored in $(CERTIFICATE_ARN_FILE)"
 
 delete-certificate:
-	@echo "Deleting ACM certificate..."
+	@echo "Deleting wildcard certificate..."
 	@if [ ! -f $(CERTIFICATE_ARN_FILE) ]; then \
 		echo "Error: Certificate ARN file not found."; \
 		exit 1; \
 	fi
-	aws acm delete-certificate --certificate-arn $(shell cat $(CERTIFICATE_ARN_FILE)) --region $(REGION)
+	aws acm delete-certificate --certificate-arn $$(cat $(CERTIFICATE_ARN_FILE)) --region $(REGION)
 	@rm -f $(CERTIFICATE_ARN_FILE)
-	@echo "Certificate deleted and ARN file removed"
+	@echo "Wildcard certificate deleted and ARN file removed."

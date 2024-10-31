@@ -41,7 +41,7 @@ export class BastionStack extends Stack {
     const publicSubnetRT1Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table1-id');
     const publicSubnetRT2Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table2-id');
     const vpc = Vpc.fromVpcAttributes(this, 'VPC', {
-      vpcId: vpcId,
+      vpcId,
       availabilityZones: ['eu-west-1a', 'eu-west-1b'],
       publicSubnetIds: [publicSubnet1Id, publicSubnet2Id],
     });

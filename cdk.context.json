@@ -69,5 +69,8 @@
   "hosted-zone:account=585008043730:domainName=mountwave.store:region=eu-west-1": {
     "Id": "/hostedzone/Z0266267339L4CM4Y59EX",
     "Name": "mountwave.store."
-  }
+  },
+  "ssm:account=585008043730:parameterName=vpc-cidr-block:region=eu-west-1": "10.0.0.0/16",
+  "ssm:account=585008043730:parameterName=private-subnet-1-id:region=eu-west-1": "subnet-0e3f81cff517f7010",
+  "ssm:account=585008043730:parameterName=private-subnet-2-id:region=eu-west-1": "subnet-02fcee1261a04e538"
 }
