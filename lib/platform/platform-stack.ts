@@ -39,13 +39,13 @@ export class PlatformStack extends Stack {
     super(scope, id, props);
 
     const vpc = this.createVpcWithEcrEndpoints();
-    // const fileSystem = this.createEfs(vpc);
-    // const cluster = this.createEcsCluster(vpc);
-    // const taskExecutionRole = this.createTaskExecutionRole(fileSystem, dbSecret);
-    // const taskDef = this.createEcsTaskDefinition(taskExecutionRole, fileSystem, dbSecret);
-    // const { lb, elbSecurityGroup } = this.createLoadBalancer(vpc);
-    // this.setupListeners(lb, taskDef, cluster, elbSecurityGroup);
-    // this.createRoute53Record(lb);
+    const fileSystem = this.createEfs(vpc);
+    const cluster = this.createEcsCluster(vpc);
+    const taskExecutionRole = this.createTaskExecutionRole(fileSystem, dbSecret);
+    const taskDef = this.createEcsTaskDefinition(taskExecutionRole, fileSystem, dbSecret);
+    const { lb, elbSecurityGroup } = this.createLoadBalancer(vpc);
+    this.setupListeners(lb, taskDef, cluster, elbSecurityGroup);
+    this.createRoute53Record(lb);
   }
 
 
@@ -117,7 +117,9 @@ export class PlatformStack extends Stack {
       roleName: 'WikijsTaskExecutionRole',
       assumedBy: new ServicePrincipal('ecs-tasks.amazonaws.com'),
     });
-    role.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AmazonECSTaskExecutionRolePolicy'));
+    
+    // This AmazonECSTaskExecutionRolePolicy is only needed for the first deployment in the account
+    // role.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AmazonECSTaskExecutionRolePolicy'));
 
     role.addToPolicy(new PolicyStatement({
       actions: ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"],
