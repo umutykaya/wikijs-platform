@@ -36,6 +36,7 @@ new PlatformStack(app, 'PlatformStack', databaseStack.dbCredentialsSecret, {
         generateBootstrapVersionRule: true, // Change to false if not needed 
     }),
 });
+
 new PipelineStack(app, 'PipelineStack', {
     env: {
         account: process.env.CDK_DEFAULT_ACCOUNT,

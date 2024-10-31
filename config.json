@@ -10,7 +10,10 @@
         "keySuffix": "bastion",
         "device": "/dev/sda1", 
         "volumeSize": 20,
-        "volumeType": "gp3"
+        "volumeType": "gp3",
+        "ipRule": {
+            "myIp": "82.168.250.110/32"
+        }
     },
     "rds": {
         "dbType": "postgres",
@@ -26,10 +29,11 @@
         "containerName": "wikijs",
         "imageName": "requarks/wiki:2",
         "desiredCount": 1,
-        "memoryLimitMiB": 512,
-        "cpu": 256,
+        "memoryLimitMiB": 1024,
+        "cpu": 512,
         "containerPort": 3000,
         "elbPort": 80,
+        "sslPort": 443,
         "volumeSize": 20,
         "volumeType": "gp3"
     },

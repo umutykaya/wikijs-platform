@@ -20,9 +20,8 @@ import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import * as Config from "../../config.json";
 
 export class DatabaseStack extends Stack {
-  public readonly clusterEndpoint: string;
   public readonly dbCredentialsSecret: Secret;
-  // public readonly vpc: Vpc;
+  //public readonly dbSecurityGroup: SecurityGroup;
 
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
@@ -31,6 +30,7 @@ export class DatabaseStack extends Stack {
     // VPC Lookup
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
+    const myIp = Config.ec2.ipRule.myIp;
     
     const username = `${Config.rds.username}`;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
@@ -57,6 +57,19 @@ export class DatabaseStack extends Stack {
       'PostgreSQL access for container application'
     );
 
+    dbSecurityGroup.addIngressRule(
+      Peer.ipv4(myIp),
+      Port.tcp(5432),
+      'PostgreSQL access for Local connections'
+    );
+
+    // Store dbSecurityGroupId in SSM Parameter Store
+    new StringParameter(this, 'DbSecurityGroupIdParameter', {
+      parameterName: `/${Config.account.prefix}/${Config.account.keyPrefix}/DB/SG`,
+      stringValue: dbSecurityGroup.securityGroupId,
+    });
+
+
     // Secret for database credentials
     this.dbCredentialsSecret = new Secret(this, 'DatabaseSecret', {
       secretName,
@@ -70,7 +83,7 @@ export class DatabaseStack extends Stack {
 
     // Database cluster
     const dbID = `${Config.rds.dbID}`;
-    const cluster = new DatabaseCluster(this, 'DatabaseCluster', {
+    new DatabaseCluster(this, 'DatabaseCluster', {
       clusterIdentifier: `${Config.account.prefix}-db-cluster`,
       defaultDatabaseName: dbID,
       engine: DatabaseClusterEngine.auroraPostgres({
@@ -86,6 +99,5 @@ export class DatabaseStack extends Stack {
       securityGroups: [dbSecurityGroup],
     });
 
-    this.clusterEndpoint = cluster.clusterEndpoint.hostname;
   }
 }
