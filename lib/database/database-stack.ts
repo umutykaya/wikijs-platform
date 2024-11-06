@@ -6,7 +6,11 @@ import {
   Peer, 
   Port, 
   SecurityGroup, 
-  InterfaceVpcEndpointAwsService } from 'aws-cdk-lib/aws-ec2';
+  InterfaceVpcEndpointAwsService,
+  InstanceType,
+  InstanceClass,
+  InstanceSize
+} from 'aws-cdk-lib/aws-ec2';
 import {
   AuroraPostgresEngineVersion,
   DatabaseCluster,
@@ -21,13 +25,10 @@ import * as Config from "../../config.json";
 
 export class DatabaseStack extends Stack {
   public readonly dbCredentialsSecret: Secret;
-  //public readonly dbSecurityGroup: SecurityGroup;
 
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
-
-    // VPC Lookup
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
     const myIp = Config.ec2.ipRule.myIp;
@@ -35,7 +36,6 @@ export class DatabaseStack extends Stack {
     const username = Config.rds.dbName;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
 
-    // VPC Endpoint for Secrets Manager
     vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
       service: InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
       subnets: {
@@ -43,7 +43,6 @@ export class DatabaseStack extends Stack {
       },
     });
 
-    // Create Security Group for Database (wikijs-database)
     const dbSecurityGroup = new SecurityGroup(this, 'DbSecurityGroup', {
       vpc,
       securityGroupName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.rds.dbType}-SG`,
@@ -63,14 +62,11 @@ export class DatabaseStack extends Stack {
       'PostgreSQL access for Local connections'
     );
 
-    // Store dbSecurityGroupId in SSM Parameter Store
     new StringParameter(this, 'DbSecurityGroupIdParameter', {
       parameterName: `/${Config.account.prefix}/${Config.account.keyPrefix}/DB/SG`,
       stringValue: dbSecurityGroup.securityGroupId,
     });
 
-
-    // Secret for database credentials
     this.dbCredentialsSecret = new Secret(this, 'DatabaseSecret', {
       secretName,
       generateSecretString: {
@@ -81,7 +77,6 @@ export class DatabaseStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    // Database cluster
     const dbID = `${Config.rds.dbID}`;
     new DatabaseCluster(this, 'DatabaseCluster', {
       clusterIdentifier: `${Config.account.prefix}-db-cluster`,
@@ -90,14 +85,18 @@ export class DatabaseStack extends Stack {
         version: AuroraPostgresEngineVersion.VER_15_2,
       }),
       credentials: Credentials.fromSecret(this.dbCredentialsSecret),
-      writer: ClusterInstance.provisioned('writer', { publiclyAccessible: false }),
-      readers: [ClusterInstance.provisioned('reader')],
+      writer: ClusterInstance.provisioned('writer', { 
+        instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.SMALL),
+        publiclyAccessible: false 
+      }),
+      readers: [ClusterInstance.provisioned('reader', { 
+        instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.SMALL),
+      })],
       storageType: DBClusterStorageType.AURORA_IOPT1,
       vpc,
       vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
       removalPolicy: RemovalPolicy.DESTROY,
       securityGroups: [dbSecurityGroup],
     });
-
   }
 }
