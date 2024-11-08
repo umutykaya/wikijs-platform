@@ -20,7 +20,7 @@ export class DatabaseBackupStack extends Stack {
 
     // Define the S3 bucket
     const myBucket = new Bucket(this, 'S3Bucket', {
-        bucketName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-snapshot`,
+        bucketName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-backup`,
         versioned: true, // Enable versioning
         encryption: BucketEncryption.S3_MANAGED, // S3 managed encryption
         removalPolicy: RemovalPolicy.DESTROY, // Destroy bucket on stack deletion (use with caution!)
