@@ -16,6 +16,7 @@
         }
     },
     "rds": {
+        "clusterIdentifier": "mw-db-cluster",
         "dbType": "postgres",
         "dbName": "wikijs",
         "dbPass": "ZhGdRdt5JQJDKUHA7sndyE2ZlW6aBxSd",

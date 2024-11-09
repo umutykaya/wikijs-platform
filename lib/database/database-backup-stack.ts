@@ -1,9 +1,9 @@
-import { 
-  Stack, 
-  StackProps, 
-  RemovalPolicy, 
-  CfnOutput, 
-  Duration 
+import {
+  Stack,
+  StackProps,
+  RemovalPolicy,
+  CfnOutput,
+  Duration
 } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { Bucket, BucketEncryption } from "aws-cdk-lib/aws-s3";
@@ -20,29 +20,29 @@ export class DatabaseBackupStack extends Stack {
 
     // Define the S3 bucket
     const myBucket = new Bucket(this, 'S3Bucket', {
-        bucketName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-backup`,
-        versioned: true,
-        encryption: BucketEncryption.S3_MANAGED,
-        removalPolicy: RemovalPolicy.DESTROY,
-        autoDeleteObjects: true,
-        lifecycleRules: [
-            {
-              expiration: Duration.days(7), // Automatically delete objects older than 7 days
-            },
-          ],
+      bucketName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-backup`,
+      versioned: true,
+      encryption: BucketEncryption.S3_MANAGED,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      lifecycleRules: [
+        {
+          expiration: Duration.days(7), // Automatically delete objects older than 7 days
+        },
+      ],
     });
-    
+
     // Output the bucket name
     new CfnOutput(this, 'BucketName', {
-        value: myBucket.bucketName,
-        description: 'The name of the bucket created by this stack',
+      value: myBucket.bucketName,
+      description: 'The name of the bucket created by this stack',
     });
 
     // Define the Lambda role with permissions for RDS and S3 access
     const lambdaRole = new Role(this, 'LambdaSnapshotRole', {
       assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
     });
-    
+
     lambdaRole.addToPolicy(new PolicyStatement({
       actions: [
         'rds:CreateDBClusterSnapshot',
@@ -50,21 +50,32 @@ export class DatabaseBackupStack extends Stack {
         's3:PutObject'
       ],
       resources: [
-        `arn:aws:rds:${this.region}:${this.account}:cluster:${Config.rds.dbID}`,       // Access to the DB cluster
-        `arn:aws:rds:${this.region}:${this.account}:cluster-snapshot:${Config.rds.dbID}-*`,  // Access to cluster snapshots
+        `arn:aws:rds:${this.region}:${this.account}:cluster:${Config.rds.clusterIdentifier}`,       // Access to the specific RDS cluster
+        `arn:aws:rds:${this.region}:${this.account}:cluster-snapshot:${Config.rds.clusterIdentifier}*`,  // Access to snapshots of this cluster
         `${myBucket.bucketArn}/*` // Grant access to upload objects to the S3 bucket
       ],
     }));
 
+    // Add CloudWatch Logs permissions
+    lambdaRole.addToPolicy(new PolicyStatement({
+      actions: [
+        'logs:CreateLogGroup',
+        'logs:CreateLogStream',
+        'logs:PutLogEvents'
+      ],
+      resources: [`arn:aws:logs:${this.region}:${this.account}:log-group:/aws/lambda/*`],
+    }));
+
     // Lambda function to create a snapshot of the Aurora cluster
     const snapshotFunction = new Function(this, 'SnapshotFunction', {
+      functionName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ecs.repoName}-snapshot`,
       runtime: Runtime.NODEJS_18_X,
       handler: 'index.handler',
-      code: Code.fromAsset(path.join(__dirname, '../../','lambda')),
+      code: Code.fromAsset(path.join(__dirname, '../../', 'lambda')),
       timeout: Duration.minutes(1),
       role: lambdaRole,
       environment: {
-        CLUSTER_IDENTIFIER: Config.rds.dbID,
+        CLUSTER_IDENTIFIER: Config.rds.clusterIdentifier,
         BUCKET_NAME: myBucket.bucketName,
       },
     });
