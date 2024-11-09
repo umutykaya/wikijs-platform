@@ -86,11 +86,11 @@ export class DatabaseStack extends Stack {
       }),
       credentials: Credentials.fromSecret(this.dbCredentialsSecret),
       writer: ClusterInstance.provisioned('writer', { 
-        instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.SMALL),
+        instanceType: InstanceType.of(InstanceClass.T3, InstanceSize.MEDIUM),
         publiclyAccessible: false 
       }),
       readers: [ClusterInstance.provisioned('reader', { 
-        instanceType: InstanceType.of(InstanceClass.T4G, InstanceSize.SMALL),
+        instanceType: InstanceType.of(InstanceClass.T3, InstanceSize.MEDIUM),
       })],
       storageType: DBClusterStorageType.AURORA_IOPT1,
       vpc,

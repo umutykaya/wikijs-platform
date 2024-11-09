@@ -1,3 +1,9 @@
+# Makefile for CDK Project
+
+# Variables
+CDK = cdk
+ENV = dev                     # Environment (can be dev, staging, prod)
+OUTPUT_DIR = cdk.out          # Output directory for synthesized templates
 CONFIG_FILE=config.json
 KEY_NAME=$(shell jq -r '.ec2.keyName' $(CONFIG_FILE))
 REGION=$(shell jq -r '.account.region' $(CONFIG_FILE))
@@ -7,7 +13,43 @@ CERTIFICATE_ARN_FILE=certificate_arn.txt
 KEY_FILE=$(KEY_NAME).pem
 SSH_DIR=~/.ssh
 
-.PHONY: create-key delete-key create-certificate delete-certificate
+.PHONY: all install build synth deploy destroy clean create-key delete-key create-certificate delete-certificate
+
+# Default target: runs install, build, and deploy
+all: install build deploy
+
+# Install dependencies
+install:
+	@echo "Installing dependencies..."
+	npm install
+	@echo "Installing @types/node as a dev dependency..."
+	npm install --save-dev @types/node
+
+# Build the CDK app (assuming TypeScript)
+build:
+	@echo "Building the CDK project..."
+	npm run build
+
+# Synth the CloudFormation templates
+synth: build
+	@echo "Synthesizing CloudFormation templates with no approval required..."
+	$(CDK) synth --require-approval never --all --output $(OUTPUT_DIR)
+
+# Deploy all stacks with no approval required
+deploy: synth
+	@echo "Deploying all stacks with no approval required..."
+	$(CDK) deploy --require-approval never --all
+
+# Destroy all stacks with no approval required (use with caution)
+destroy:
+	@echo "Destroying all stacks with no approval required..."
+	$(CDK) destroy --force --all
+
+# Clean cache and dependency files
+clean:
+	@echo "Cleaning up cache and dependency files..."
+	rm -rf $(OUTPUT_DIR) node_modules package-lock.json
+	@echo "Cleanup complete."
 
 create-key:
 	@echo "Using Key Name: $(KEY_NAME) and Region: $(REGION)"
