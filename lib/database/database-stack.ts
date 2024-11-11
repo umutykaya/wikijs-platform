@@ -29,6 +29,7 @@ export class DatabaseStack extends Stack {
     const username = Config.rds.dbName;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
 
+    // Secrets Manager VPC Endpoint for internal secret access
     vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
       service: InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
       subnets: {
@@ -36,6 +37,7 @@ export class DatabaseStack extends Stack {
       },
     });
 
+    // Security Group configuration
     const dbSecurityGroup = new SecurityGroup(this, 'DbSecurityGroup', {
       vpc,
       securityGroupName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.rds.dbType}-SG`,
@@ -60,6 +62,7 @@ export class DatabaseStack extends Stack {
       stringValue: dbSecurityGroup.securityGroupId,
     });
 
+    // Database credentials stored in Secrets Manager
     this.dbCredentialsSecret = new Secret(this, 'DatabaseSecret', {
       secretName,
       generateSecretString: {
@@ -70,26 +73,26 @@ export class DatabaseStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-
-    // Create a DB Subnet Group
+    // Subnet Group for DB
     const dbSubnetGroup = new CfnDBSubnetGroup(this, 'DBSubnetGroup', {
       dbSubnetGroupDescription: 'Subnet group for Aurora Serverless cluster',
       subnetIds: vpc.selectSubnets({
         subnetType: SubnetType.PRIVATE_WITH_EGRESS,
       }).subnetIds,
-      dbSubnetGroupName: 'aurora-serverless-subnet-group', // Provide a name or leave it empty to auto-generate
+      dbSubnetGroupName: 'aurora-serverless-subnet-group',
     });
 
-    // Aurora Serverless v2 configuration
+    // Aurora Serverless v2 cluster configuration
     const cluster = new CfnDBCluster(this, 'ServerlessCluster', {
       engine: 'aurora-postgresql',
-      engineVersion: '15.4', // Update to match the snapshot's version
+      engineVersion: '15.4',
       dbClusterIdentifier: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
       databaseName: Config.rds.dbID,
-      snapshotIdentifier: Config.rds.snapshotIdentifier,
+      // Temporarily remove snapshot for initial setup
+      // snapshotIdentifier: Config.rds.snapshotIdentifier,
       serverlessV2ScalingConfiguration: {
-        minCapacity: 0.5,  // Minimum ACUs
-        maxCapacity: 8,    // Maximum ACUs
+        minCapacity: 0.5,
+        maxCapacity: 8,
       },
       vpcSecurityGroupIds: [dbSecurityGroup.securityGroupId],
       dbSubnetGroupName: dbSubnetGroup.dbSubnetGroupName,
@@ -97,6 +100,9 @@ export class DatabaseStack extends Stack {
       backupRetentionPeriod: 7,
       performanceInsightsEnabled: true,
     });
+
+    // Adding dependency to avoid creation delays
+    cluster.addDependency(dbSubnetGroup);
 
     // Output the cluster endpoint
     new CfnOutput(this, 'ClusterEndpoint', {
