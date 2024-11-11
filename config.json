@@ -16,14 +16,14 @@
         }
     },
     "rds": {
-        "clusterIdentifier": "mw-db-cluster",
+        "snapshotIdentifier": "arn:aws:rds:eu-west-1:585008043730:cluster-snapshot:mw-db-cluster-snapshot-20241109t220242388z",
         "dbType": "postgres",
         "dbName": "wikijs",
-        "dbPass": "ZhGdRdt5JQJDKUHA7sndyE2ZlW6aBxSd",
+        "dbPass": "Pn2IQLMinkS3ZZopK9ntZyeXr7zwSbO1",
         "dbID": "wikijs",
         "dbPort": "5432",
         "dbUser": "postgres",
-        "dbHost": "mw-db-cluster.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",
+        "dbHost": "wikijs.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",
         "dbSsl": "false"
     },
     "github": {

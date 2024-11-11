@@ -1,23 +1,16 @@
-import { Stack, StackProps, RemovalPolicy } from 'aws-cdk-lib';
+import { Stack, StackProps, RemovalPolicy, CfnOutput } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
-import { 
-  Vpc, 
-  SubnetType, 
-  Peer, 
-  Port, 
-  SecurityGroup, 
+import {
+  Vpc,
+  SubnetType,
+  Peer,
+  Port,
+  SecurityGroup,
   InterfaceVpcEndpointAwsService,
-  InstanceType,
-  InstanceClass,
-  InstanceSize
 } from 'aws-cdk-lib/aws-ec2';
 import {
-  AuroraPostgresEngineVersion,
-  DatabaseCluster,
-  ClusterInstance,
-  DBClusterStorageType,
-  DatabaseClusterEngine,
-  Credentials,
+  CfnDBCluster,
+  CfnDBSubnetGroup,
 } from 'aws-cdk-lib/aws-rds';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
@@ -32,14 +25,14 @@ export class DatabaseStack extends Stack {
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
     const myIp = Config.ec2.ipRule.myIp;
-    
+
     const username = Config.rds.dbName;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
 
     vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
       service: InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
       subnets: {
-        subnetType: SubnetType.PRIVATE_WITH_EGRESS, 
+        subnetType: SubnetType.PRIVATE_WITH_EGRESS,
       },
     });
 
@@ -49,7 +42,7 @@ export class DatabaseStack extends Stack {
       description: 'Security group for container application database',
       allowAllOutbound: true,
     });
-    
+
     dbSecurityGroup.addIngressRule(
       Peer.ipv4(vpc.vpcCidrBlock),
       Port.tcp(5432),
@@ -77,26 +70,38 @@ export class DatabaseStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    const dbID = `${Config.rds.dbID}`;
-    new DatabaseCluster(this, 'DatabaseCluster', {
-      clusterIdentifier: `${Config.account.prefix}-db-cluster`,
-      defaultDatabaseName: dbID,
-      engine: DatabaseClusterEngine.auroraPostgres({
-        version: AuroraPostgresEngineVersion.VER_15_2,
-      }),
-      credentials: Credentials.fromSecret(this.dbCredentialsSecret),
-      writer: ClusterInstance.provisioned('writer', { 
-        instanceType: InstanceType.of(InstanceClass.T3, InstanceSize.MEDIUM),
-        publiclyAccessible: false 
-      }),
-      readers: [ClusterInstance.provisioned('reader', { 
-        instanceType: InstanceType.of(InstanceClass.T3, InstanceSize.MEDIUM),
-      })],
-      storageType: DBClusterStorageType.AURORA_IOPT1,
-      vpc,
-      vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
-      removalPolicy: RemovalPolicy.DESTROY,
-      securityGroups: [dbSecurityGroup],
+
+    // Create a DB Subnet Group
+    const dbSubnetGroup = new CfnDBSubnetGroup(this, 'DBSubnetGroup', {
+      dbSubnetGroupDescription: 'Subnet group for Aurora Serverless cluster',
+      subnetIds: vpc.selectSubnets({
+        subnetType: SubnetType.PRIVATE_WITH_EGRESS,
+      }).subnetIds,
+      dbSubnetGroupName: 'aurora-serverless-subnet-group', // Provide a name or leave it empty to auto-generate
+    });
+
+    // Aurora Serverless v2 configuration
+    const cluster = new CfnDBCluster(this, 'ServerlessCluster', {
+      engine: 'aurora-postgresql',
+      engineVersion: '15.4', // Update to match the snapshot's version
+      dbClusterIdentifier: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
+      databaseName: Config.rds.dbID,
+      snapshotIdentifier: Config.rds.snapshotIdentifier,
+      serverlessV2ScalingConfiguration: {
+        minCapacity: 0.5,  // Minimum ACUs
+        maxCapacity: 8,    // Maximum ACUs
+      },
+      vpcSecurityGroupIds: [dbSecurityGroup.securityGroupId],
+      dbSubnetGroupName: dbSubnetGroup.dbSubnetGroupName,
+      deletionProtection: false,
+      backupRetentionPeriod: 7,
+      performanceInsightsEnabled: true,
+    });
+
+    // Output the cluster endpoint
+    new CfnOutput(this, 'ClusterEndpoint', {
+      value: cluster.attrEndpointAddress,
+      description: 'The endpoint of the serverless Aurora cluster created from a snapshot',
     });
   }
 }

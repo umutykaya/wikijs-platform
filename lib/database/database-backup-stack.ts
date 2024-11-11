@@ -50,8 +50,8 @@ export class DatabaseBackupStack extends Stack {
         's3:PutObject'
       ],
       resources: [
-        `arn:aws:rds:${this.region}:${this.account}:cluster:${Config.rds.clusterIdentifier}`,       // Access to the specific RDS cluster
-        `arn:aws:rds:${this.region}:${this.account}:cluster-snapshot:${Config.rds.clusterIdentifier}*`,  // Access to snapshots of this cluster
+        `arn:aws:rds:${this.region}:${this.account}:cluster:${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,       // Access to the specific RDS cluster
+        `arn:aws:rds:${this.region}:${this.account}:cluster-snapshot:${Config.account.prefix}-${Config.account.keyPrefix}-cluster*`,  // Access to snapshots of this cluster
         `${myBucket.bucketArn}/*` // Grant access to upload objects to the S3 bucket
       ],
     }));
@@ -75,7 +75,7 @@ export class DatabaseBackupStack extends Stack {
       timeout: Duration.minutes(1),
       role: lambdaRole,
       environment: {
-        CLUSTER_IDENTIFIER: Config.rds.clusterIdentifier,
+        CLUSTER_IDENTIFIER: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
         BUCKET_NAME: myBucket.bucketName,
       },
     });
