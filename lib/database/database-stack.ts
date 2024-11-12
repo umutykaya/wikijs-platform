@@ -9,8 +9,14 @@ import {
   InterfaceVpcEndpointAwsService,
 } from 'aws-cdk-lib/aws-ec2';
 import {
-  CfnDBCluster,
+  DatabaseCluster,
+  DatabaseClusterEngine,
+  ClusterInstance,
+  AuroraPostgresEngineVersion,
+  Credentials,
+  // CfnDBCluster,
   CfnDBSubnetGroup,
+  SubnetGroup,
 } from 'aws-cdk-lib/aws-rds';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
@@ -35,6 +41,7 @@ export class DatabaseStack extends Stack {
       subnets: {
         subnetType: SubnetType.PRIVATE_WITH_EGRESS,
       },
+      // privateDnsEnabled: false, // Disable private DNS to avoid conflicts
     });
 
     // Security Group configuration
@@ -73,40 +80,31 @@ export class DatabaseStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    // Subnet Group for DB
-    const dbSubnetGroup = new CfnDBSubnetGroup(this, 'DBSubnetGroup', {
-      dbSubnetGroupDescription: 'Subnet group for Aurora Serverless cluster',
-      subnetIds: vpc.selectSubnets({
-        subnetType: SubnetType.PRIVATE_WITH_EGRESS,
-      }).subnetIds,
-      dbSubnetGroupName: 'aurora-serverless-subnet-group',
-    });
-
-    // Aurora Serverless v2 cluster configuration
-    const cluster = new CfnDBCluster(this, 'ServerlessCluster', {
-      engine: 'aurora-postgresql',
-      engineVersion: '15.4',
-      dbClusterIdentifier: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
-      databaseName: Config.rds.dbID,
-      // Temporarily remove snapshot for initial setup
-      // snapshotIdentifier: Config.rds.snapshotIdentifier,
-      serverlessV2ScalingConfiguration: {
-        minCapacity: 0.5,
-        maxCapacity: 8,
-      },
-      vpcSecurityGroupIds: [dbSecurityGroup.securityGroupId],
-      dbSubnetGroupName: dbSubnetGroup.dbSubnetGroupName,
+    // Create the serverless cluster, provide all values needed to customise the database.
+    const cluster = new DatabaseCluster(this, 'ServerlessCluster', {
+      clusterIdentifier: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
+      engine: DatabaseClusterEngine.auroraPostgres({ version: AuroraPostgresEngineVersion.VER_15_5 }),
+      credentials: Credentials.fromSecret(this.dbCredentialsSecret),
+      serverlessV2MinCapacity: 2,
+      serverlessV2MaxCapacity: 10,
+      writer: ClusterInstance.serverlessV2('writer'),
+      vpc,
+      defaultDatabaseName: Config.ecs.repoName,
+      enableDataApi: true,  // has to be set to true to enable Data API as not enable by default
+      securityGroups: [dbSecurityGroup],
       deletionProtection: false,
-      backupRetentionPeriod: 7,
-      performanceInsightsEnabled: true,
+      enablePerformanceInsights: true,
+      readers: [
+        ClusterInstance.serverlessV2('reader'),
+        // ClusterInstance.serverlessV2('reader1', { scaleWithWriter: true }),
+      ],
+      // enableDataApi: true,  // has to be set to true to enable Data API as not enable by default
+      // enableLocalWriteForwarding: true,
     });
-
-    // Adding dependency to avoid creation delays
-    cluster.addDependency(dbSubnetGroup);
 
     // Output the cluster endpoint
     new CfnOutput(this, 'ClusterEndpoint', {
-      value: cluster.attrEndpointAddress,
+      value: cluster.clusterEndpoint.socketAddress,
       description: 'The endpoint of the serverless Aurora cluster created from a snapshot',
     });
   }

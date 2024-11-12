@@ -23,7 +23,7 @@ import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import * as fs from 'fs';
 import * as Config from '../../config.json';
 
-export class BastionStack extends Stack {
+export class BastionHostStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
@@ -38,24 +38,24 @@ export class BastionStack extends Stack {
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const privateSubnet1Id = StringParameter.valueFromLookup(this, 'private-subnet-1-id');
     const privateSubnet2Id = StringParameter.valueFromLookup(this, 'private-subnet-2-id');
-    const privateSubnetRT1Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table1-id');
-    const privateSubnetRT2Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table2-id');
+    // const privateSubnetRT1Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table1-id');
+    // const privateSubnetRT2Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table2-id');
     const vpc = Vpc.fromVpcAttributes(this, 'VPC', {
       vpcId,
-      availabilityZones: ['eu-west-1a', 'eu-west-1b'],
+      availabilityZones: [`${Config.account.region}a`, `${Config.account.region}b`],
       privateSubnetIds: [privateSubnet1Id, privateSubnet2Id],
     });
 
     const privateSubnet1 = Subnet.fromSubnetAttributes(this, 'privateSubnet1', {
       subnetId: privateSubnet1Id,
-      availabilityZone: 'eu-west-1a',
-      routeTableId: privateSubnetRT1Id,
+      availabilityZone: `${Config.account.region}a`,
+      // routeTableId: privateSubnetRT1Id,
     });
 
     const privateSubnet2 = Subnet.fromSubnetAttributes(this, 'privateSubnet2', {
       subnetId: privateSubnet2Id,
-      availabilityZone: 'eu-west-1b',
-      routeTableId: privateSubnetRT2Id,
+      availabilityZone: `${Config.account.region}b`,
+      // routeTableId: privateSubnetRT2Id,
     });
 
     return { vpc, privateSubnets: [privateSubnet1, privateSubnet2] };
@@ -63,7 +63,7 @@ export class BastionStack extends Stack {
 
   private createSecurityGroup(vpc: IVpc): SecurityGroup {
     const securityGroup = new SecurityGroup(this, 'SecurityGroup', {
-      securityGroupName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.ec2.keySuffix}-SG`,
+      securityGroupName: `${Config.account.prefix}-${Config.account.keyPrefix}-SG`,
       vpc,
       description: 'Allow all inbound and outbound traffic',
       allowAllOutbound: true,
@@ -99,23 +99,22 @@ export class BastionStack extends Stack {
     privateSubnets: ISubnet[],
   ): Instance {
     // Retrieve the latest Amazon Linux 2 ECS-optimized AMI ID from SSM
-    const amiParameter = StringParameter.valueForStringParameter(
-      this,
-      '/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id'
-    );
+    // const amiParameter = StringParameter.valueForStringParameter(
+    //   this,
+    //   '/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id'
+    // );
     const keyPair = KeyPair.fromKeyPairName(this, 'KeyPair', Config.ec2.keyName)
     const rootVolume: BlockDevice = {
       deviceName: Config.ec2.device,
       volume: BlockDeviceVolume.ebs(Config.ec2.volumeSize, { encrypted: true }),
     };
 
+    const machineImage = MachineImage.genericLinux({ [Config.account.region]: Config.ec2.amiId });
+
     const instance = new Instance(this, 'BastionHost', {
-      instanceName: `${Config.account.prefix}/${Config.account.keyPrefix}/${Config.ec2.keySuffix}`,
+      instanceName: `${Config.account.prefix}/${Config.account.keyPrefix}`,
       instanceType: InstanceType.of(InstanceClass.T3, InstanceSize.MEDIUM),
-      // machineImage: MachineImage.genericLinux({
-      //   [Config.account.region]: amiParameter,
-      // }),
-      machineImage: MachineImage.genericLinux({ 'eu-west-1': amiParameter }),
+      machineImage,
       blockDevices: [rootVolume],
       vpc,
       vpcSubnets: {

@@ -5,7 +5,6 @@ import { DatabaseBackupStack } from '../lib/database/database-backup-stack';
 import { PlatformStack } from '../lib/platform/platform-stack';
 import { PipelineStack } from '../lib/pipeline/pipeline-stack';
 
-
 const app = new App();
 
 // new BastionStack(app, 'BastionStack', {

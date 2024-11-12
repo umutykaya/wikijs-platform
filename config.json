@@ -9,6 +9,7 @@
         "keyName": "bastion_keypair",
         "keySuffix": "bastion",
         "device": "/dev/sda1", 
+        "amiId": "ami-0866a3c8686eaeeba",
         "volumeSize": 20,
         "volumeType": "gp3",
         "ipRule": {
@@ -19,11 +20,11 @@
         "snapshotIdentifier": "arn:aws:rds:eu-west-1:585008043730:cluster-snapshot:mw-db-cluster-snapshot-20241109t220242388z",
         "dbType": "postgres",
         "dbName": "wikijs",
-        "dbPass": "Pn2IQLMinkS3ZZopK9ntZyeXr7zwSbO1",
+        "dbPass": "Zt0046hM5GcgtxIi7nEaLEZ1f1lMfZXZ",
         "dbID": "wikijs",
         "dbPort": "5432",
         "dbUser": "postgres",
-        "dbHost": "wikijs.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",
+        "dbHost": "mw-platform-cluster.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",
         "dbSsl": "false"
     },
     "github": {

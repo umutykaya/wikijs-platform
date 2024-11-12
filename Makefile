@@ -48,7 +48,7 @@ destroy:
 # Clean cache and dependency files
 clean:
 	@echo "Cleaning up cache and dependency files..."
-	rm -rf $(OUTPUT_DIR) node_modules package-lock.json
+	rm -rf $(OUTPUT_DIR) node_modules package-lock.json cdk.context.json
 	@echo "Cleanup complete."
 
 create-key:
