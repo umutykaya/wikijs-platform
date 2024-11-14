@@ -83,5 +83,7 @@
         ]
       }
     ]
-  }
+  },
+  "ssm:account=585008043730:parameterName=private-subnet-1-id:region=eu-west-1": "subnet-01d92985e56c541f9",
+  "ssm:account=585008043730:parameterName=private-subnet-2-id:region=eu-west-1": "subnet-03aaeeef59c23dd9d"
 }
