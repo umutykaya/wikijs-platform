@@ -23,7 +23,7 @@ import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import * as fs from 'fs';
 import * as Config from '../../config.json';
 
-export class BastionHostStack extends Stack {
+export class BastionStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
@@ -99,18 +99,19 @@ export class BastionHostStack extends Stack {
     privateSubnets: ISubnet[],
   ): Instance {
     // Retrieve the latest Amazon Linux 2 ECS-optimized AMI ID from SSM
-    // const amiParameter = StringParameter.valueForStringParameter(
-    //   this,
-    //   '/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id'
-    // );
+    const amiParameter = StringParameter.valueForStringParameter(
+      this,
+      '/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id'
+    );
     const keyPair = KeyPair.fromKeyPairName(this, 'KeyPair', Config.ec2.keyName)
     const rootVolume: BlockDevice = {
       deviceName: Config.ec2.device,
       volume: BlockDeviceVolume.ebs(Config.ec2.volumeSize, { encrypted: true }),
     };
 
-    const machineImage = MachineImage.genericLinux({ [Config.account.region]: Config.ec2.amiId });
-
+    // const machineImage = MachineImage.genericLinux({ [Config.account.region]: Config.ec2.amiId });
+    const machineImage = MachineImage.genericLinux({ [Config.account.region]: amiParameter });
+    
     const instance = new Instance(this, 'BastionHost', {
       instanceName: `${Config.account.prefix}/${Config.account.keyPrefix}`,
       instanceType: InstanceType.of(InstanceClass.T3, InstanceSize.MEDIUM),
