@@ -27,38 +27,38 @@ export class BastionStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
-    const { vpc, privateSubnets } = this.importVpc();
+    const { vpc, publicSubnets } = this.importVpc();
     const securityGroup = this.createSecurityGroup(vpc);
     const role = this.createInstanceRole();
     const userData = this.loadUserDataFromFile('./helper/configuration.sh');
-    this.createBastionInstance(vpc, securityGroup, role, userData, privateSubnets);
+    this.createBastionInstance(vpc, securityGroup, role, userData, publicSubnets);
   }
 
-  private importVpc(): { vpc: IVpc; privateSubnets: ISubnet[] } {
+  private importVpc(): { vpc: IVpc; publicSubnets: ISubnet[] } {
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
-    const privateSubnet1Id = StringParameter.valueFromLookup(this, 'private-subnet-1-id');
-    const privateSubnet2Id = StringParameter.valueFromLookup(this, 'private-subnet-2-id');
-    // const privateSubnetRT1Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table1-id');
-    // const privateSubnetRT2Id = StringParameter.valueFromLookup(this, 'private-subnet-route-table2-id');
+    const publicSubnet1Id = StringParameter.valueFromLookup(this, 'public-subnet-1-id');
+    const publicSubnet2Id = StringParameter.valueFromLookup(this, 'public-subnet-2-id');
+    // const publicSubnetRT1Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table1-id');
+    // const publicSubnetRT2Id = StringParameter.valueFromLookup(this, 'public-subnet-route-table2-id');
     const vpc = Vpc.fromVpcAttributes(this, 'VPC', {
       vpcId,
       availabilityZones: [`${Config.account.region}a`, `${Config.account.region}b`],
-      privateSubnetIds: [privateSubnet1Id, privateSubnet2Id],
+      publicSubnetIds: [publicSubnet1Id, publicSubnet2Id],
     });
 
-    const privateSubnet1 = Subnet.fromSubnetAttributes(this, 'privateSubnet1', {
-      subnetId: privateSubnet1Id,
+    const publicSubnet1 = Subnet.fromSubnetAttributes(this, 'publicSubnet1', {
+      subnetId: publicSubnet1Id,
       availabilityZone: `${Config.account.region}a`,
-      // routeTableId: privateSubnetRT1Id,
+      // routeTableId: publicSubnetRT1Id,
     });
 
-    const privateSubnet2 = Subnet.fromSubnetAttributes(this, 'privateSubnet2', {
-      subnetId: privateSubnet2Id,
+    const publicSubnet2 = Subnet.fromSubnetAttributes(this, 'publicSubnet2', {
+      subnetId: publicSubnet2Id,
       availabilityZone: `${Config.account.region}b`,
-      // routeTableId: privateSubnetRT2Id,
+      // routeTableId: publicSubnetRT2Id,
     });
 
-    return { vpc, privateSubnets: [privateSubnet1, privateSubnet2] };
+    return { vpc, publicSubnets: [publicSubnet1, publicSubnet2] };
   }
 
   private createSecurityGroup(vpc: IVpc): SecurityGroup {
