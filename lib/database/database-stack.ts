@@ -13,9 +13,6 @@ import {
   DatabaseClusterEngine,
   ClusterInstance,
   AuroraPostgresEngineVersion,
-  Credentials,
-  // CfnDBCluster,
-  CfnDBSubnetGroup,
   SubnetGroup,
 } from 'aws-cdk-lib/aws-rds';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
@@ -28,23 +25,22 @@ export class DatabaseStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
+    // Retrieve VPC and IP information from config
     const vpcId = StringParameter.valueFromLookup(this, 'vpc-id');
     const vpc = Vpc.fromLookup(this, "VPC", { vpcId });
     const myIp = Config.ec2.ipRule.myIp;
 
+    // Database configuration from config
     const username = Config.rds.dbName;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
 
-    // Secrets Manager VPC Endpoint for internal secret access
+    // Create Secrets Manager VPC Endpoint
     vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
       service: InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
-      subnets: {
-        subnetType: SubnetType.PRIVATE_WITH_EGRESS,
-      },
-      // privateDnsEnabled: false, // Disable private DNS to avoid conflicts
+      subnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
     });
 
-    // Security Group configuration
+    // Security Group for Database
     const dbSecurityGroup = new SecurityGroup(this, 'DbSecurityGroup', {
       vpc,
       securityGroupName: `${Config.account.prefix}-${Config.account.keyPrefix}-${Config.rds.dbType}-SG`,
@@ -61,9 +57,10 @@ export class DatabaseStack extends Stack {
     dbSecurityGroup.addIngressRule(
       Peer.ipv4(myIp),
       Port.tcp(5432),
-      'PostgreSQL access for Local connections'
+      'PostgreSQL access for local connections'
     );
 
+    // Store Security Group ID in SSM
     new StringParameter(this, 'DbSecurityGroupIdParameter', {
       parameterName: `/${Config.account.prefix}/${Config.account.keyPrefix}/DB/SG`,
       stringValue: dbSecurityGroup.securityGroupId,
@@ -77,35 +74,44 @@ export class DatabaseStack extends Stack {
         generateStringKey: 'password',
         excludePunctuation: true,
       },
-      removalPolicy: RemovalPolicy.DESTROY,
+      removalPolicy: RemovalPolicy.RETAIN,  // Set to RETAIN for safety
     });
 
-    // Create the serverless cluster, provide all values needed to customise the database.
-    const cluster = new DatabaseCluster(this, 'ServerlessCluster', {
-      clusterIdentifier: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
+    // Subnet Group for the Database Cluster
+    const dbSubnetGroup = new SubnetGroup(this, 'DBSubnetGroup', {
+      vpc,
+      description: 'Subnet group for Aurora Serverless cluster',
+      vpcSubnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
+      subnetGroupName: `${Config.account.prefix}-${Config.account.keyPrefix}-aurora-subnet-group`,
+    });
+
+    // Create Aurora Serverless V2 Cluster with failover and scaling settings
+    const cluster = new DatabaseCluster(this, 'AuroraClusterV2', {
       engine: DatabaseClusterEngine.auroraPostgres({ version: AuroraPostgresEngineVersion.VER_15_5 }),
-      credentials: Credentials.fromSecret(this.dbCredentialsSecret),
+      credentials: { username: 'clusteradmin' },
+      clusterIdentifier: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
+      writer: ClusterInstance.serverlessV2('writer', {
+        scaleWithWriter: true,           // Ensures the writer scales correctly
+        enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the writer
+      }),
+      readers: [ClusterInstance.serverlessV2('reader', {
+        scaleWithWriter: true,           // Enables scaling with the writer for redundancy
+        enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the reader
+      })],
       serverlessV2MinCapacity: 2,
       serverlessV2MaxCapacity: 10,
-      writer: ClusterInstance.serverlessV2('writer'),
       vpc,
       defaultDatabaseName: Config.ecs.repoName,
-      enableDataApi: true,  // has to be set to true to enable Data API as not enable by default
+      enableDataApi: true,
       securityGroups: [dbSecurityGroup],
-      deletionProtection: false,
-      enablePerformanceInsights: true,
-      readers: [
-        ClusterInstance.serverlessV2('reader'),
-        // ClusterInstance.serverlessV2('reader1', { scaleWithWriter: true }),
-      ],
-      // enableDataApi: true,  // has to be set to true to enable Data API as not enable by default
-      // enableLocalWriteForwarding: true,
+      subnetGroup: dbSubnetGroup,
+      removalPolicy: RemovalPolicy.DESTROY,
     });
 
     // Output the cluster endpoint
     new CfnOutput(this, 'ClusterEndpoint', {
-      value: cluster.clusterEndpoint.socketAddress,
-      description: 'The endpoint of the serverless Aurora cluster created from a snapshot',
+      value: cluster.clusterEndpoint.hostname,
+      description: 'The endpoint of the serverless Aurora cluster',
     });
   }
 }
