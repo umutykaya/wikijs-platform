@@ -13,6 +13,7 @@ import {
   DatabaseClusterEngine,
   ClusterInstance,
   AuroraPostgresEngineVersion,
+  Credentials,
   SubnetGroup,
 } from 'aws-cdk-lib/aws-rds';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
@@ -88,7 +89,7 @@ export class DatabaseStack extends Stack {
     // Create Aurora Serverless V2 Cluster with failover and scaling settings
     const cluster = new DatabaseCluster(this, 'AuroraClusterV2', {
       engine: DatabaseClusterEngine.auroraPostgres({ version: AuroraPostgresEngineVersion.VER_15_5 }),
-      credentials: { username: 'clusteradmin' },
+      credentials: Credentials.fromSecret(this.dbCredentialsSecret),
       clusterIdentifier: `${Config.account.prefix}-${Config.account.keyPrefix}-cluster`,
       writer: ClusterInstance.serverlessV2('writer', {
         scaleWithWriter: true,           // Ensures the writer scales correctly

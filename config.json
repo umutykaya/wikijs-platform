@@ -20,7 +20,7 @@
         "snapshotIdentifier": "arn:aws:rds:eu-west-1:585008043730:cluster-snapshot:mw-db-cluster-snapshot-20241109t220242388z",
         "dbType": "postgres",
         "dbName": "wikijs",
-        "dbPass": "Zt0046hM5GcgtxIi7nEaLEZ1f1lMfZXZ",
+        "dbPass": "FX0hDrBNotfGOhMsNjw9IMrRUQ49hjKY",
         "dbID": "wikijs",
         "dbPort": "5432",
         "dbUser": "postgres",
