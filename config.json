@@ -17,11 +17,10 @@
         }
     },
     "rds": {
-        "snapshotIdentifier": "arn:aws:rds:eu-west-1:585008043730:cluster-snapshot:mw-db-cluster-snapshot-20241109t220242388z",
         "dbType": "postgres",
         "dbUser": "postgres",
         "dbName": "wikijs",
-        "dbPass": "FX0hDrBNotfGOhMsNjw9IMrRUQ49hjKY",
+        "dbPass": "mjoL91zjwQEIoS4gXvq7vZVWupiu5m2c",
         "dbID": "wikijs",
         "dbPort": "5432",
         "dbHost": "mw-platform-cluster.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",

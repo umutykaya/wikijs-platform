@@ -32,7 +32,7 @@ export class DatabaseStack extends Stack {
     const myIp = Config.ec2.ipRule.myIp;
 
     // Database configuration from config
-    const username = Config.rds.dbName;
+    const username = Config.rds.dbUser;
     const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
 
     // Create Secrets Manager VPC Endpoint
