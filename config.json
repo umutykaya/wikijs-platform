@@ -23,7 +23,7 @@
         "dbPass": "FX0hDrBNotfGOhMsNjw9IMrRUQ49hjKY",
         "dbID": "wikijs",
         "dbPort": "5432",
-        "dbUser": "postgres",
+        "dbUser": "wikijs",
         "dbHost": "mw-platform-cluster.cluster-cvyccmsgwfog.eu-west-1.rds.amazonaws.com",
         "dbSsl": "false"
     },
