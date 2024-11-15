@@ -33,14 +33,15 @@ export class DatabaseStack extends Stack {
 
     // Database configuration from config
     const username = Config.rds.dbUser;
-    const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
+    const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/${Config.rds.dbType}`;
 
     // Create Secrets Manager VPC Endpoint
-    vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
+    const secretManagerInterfaceEndpoint = vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
       service: InterfaceVpcEndpointAwsService.SECRETS_MANAGER,
       subnets: { subnetType: SubnetType.PRIVATE_WITH_EGRESS },
     });
-
+    
+    secretManagerInterfaceEndpoint.applyRemovalPolicy(RemovalPolicy.DESTROY);
     // Security Group for Database
     const dbSecurityGroup = new SecurityGroup(this, 'DbSecurityGroup', {
       vpc,
@@ -50,9 +51,9 @@ export class DatabaseStack extends Stack {
     });
 
     dbSecurityGroup.addIngressRule(
-      Peer.ipv4(vpc.vpcCidrBlock),
+      Peer.anyIpv4(),
       Port.tcp(5432),
-      'PostgreSQL access for container application'
+      'Allow public access to PostgreSQL'
     );
 
     dbSecurityGroup.addIngressRule(
@@ -60,6 +61,8 @@ export class DatabaseStack extends Stack {
       Port.tcp(5432),
       'PostgreSQL access for local connections'
     );
+    
+    dbSecurityGroup.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
     // Store Security Group ID in SSM
     new StringParameter(this, 'DbSecurityGroupIdParameter', {
@@ -75,8 +78,10 @@ export class DatabaseStack extends Stack {
         generateStringKey: 'password',
         excludePunctuation: true,
       },
-      removalPolicy: RemovalPolicy.RETAIN,  // Set to RETAIN for safety
+      removalPolicy: RemovalPolicy.DESTROY,  // Set to RETAIN for safety
     });
+
+    this.dbCredentialsSecret.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
     // Subnet Group for the Database Cluster
     const dbSubnetGroup = new SubnetGroup(this, 'DBSubnetGroup', {
@@ -95,10 +100,10 @@ export class DatabaseStack extends Stack {
         scaleWithWriter: true,           // Ensures the writer scales correctly
         enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the writer
       }),
-      readers: [ClusterInstance.serverlessV2('reader', {
-        scaleWithWriter: true,           // Enables scaling with the writer for redundancy
-        enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the reader
-      })],
+      // readers: [ClusterInstance.serverlessV2('reader', {
+      //   scaleWithWriter: true,           // Enables scaling with the writer for redundancy
+      //   enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the reader
+      // })],
       serverlessV2MinCapacity: 2,
       serverlessV2MaxCapacity: 10,
       vpc,
@@ -108,6 +113,8 @@ export class DatabaseStack extends Stack {
       subnetGroup: dbSubnetGroup,
       removalPolicy: RemovalPolicy.DESTROY,
     });
+
+    cluster.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
     // Output the cluster endpoint
     new CfnOutput(this, 'ClusterEndpoint', {

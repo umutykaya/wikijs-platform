@@ -1,5 +1,7 @@
 {
   "ssm:account=585008043730:parameterName=vpc-id:region=eu-west-1": "vpc-06be5e626722cb89d",
+  "ssm:account=585008043730:parameterName=public-subnet-1-id:region=eu-west-1": "subnet-07fa6c84ae639eaa2",
+  "ssm:account=585008043730:parameterName=public-subnet-2-id:region=eu-west-1": "subnet-07a032e49c788e430",
   "hosted-zone:account=585008043730:domainName=mountwave.store:region=eu-west-1": {
     "Id": "/hostedzone/Z0266267339L4CM4Y59EX",
     "Name": "mountwave.store."
@@ -83,7 +85,5 @@
         ]
       }
     ]
-  },
-  "ssm:account=585008043730:parameterName=private-subnet-1-id:region=eu-west-1": "subnet-01d92985e56c541f9",
-  "ssm:account=585008043730:parameterName=private-subnet-2-id:region=eu-west-1": "subnet-03aaeeef59c23dd9d"
+  }
 }

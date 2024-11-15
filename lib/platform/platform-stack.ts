@@ -127,7 +127,7 @@ export class PlatformStack extends Stack {
       environment: environmentParameters,
       logging: logDriver,
       portMappings: [{ containerPort: Config.ecs.containerPort, protocol: ecs.Protocol.TCP }],
-      stopTimeout: Duration.minutes(4),
+      stopTimeout: Duration.minutes(3),
     });
 
     const ecsTaskSecurityGroup = new SecurityGroup(this, 'EcsTaskSecurityGroup', {
