@@ -128,6 +128,7 @@ export class BastionStack extends Stack {
       ssmSessionPermissions: true,
       userDataCausesReplacement: true,
     });
+    instance.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
     this.createInstanceIdOutput(instance.instanceId);
     instance.applyRemovalPolicy(RemovalPolicy.RETAIN);

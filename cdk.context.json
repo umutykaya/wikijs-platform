@@ -1,0 +1,89 @@
+{
+  "ssm:account=585008043730:parameterName=vpc-id:region=eu-west-1": "vpc-06be5e626722cb89d",
+  "ssm:account=585008043730:parameterName=public-subnet-1-id:region=eu-west-1": "subnet-07fa6c84ae639eaa2",
+  "ssm:account=585008043730:parameterName=public-subnet-2-id:region=eu-west-1": "subnet-07a032e49c788e430",
+  "hosted-zone:account=585008043730:domainName=mountwave.store:region=eu-west-1": {
+    "Id": "/hostedzone/Z0266267339L4CM4Y59EX",
+    "Name": "mountwave.store."
+  },
+  "vpc-provider:account=585008043730:filter.vpc-id=vpc-06be5e626722cb89d:region=eu-west-1:returnAsymmetricSubnets=true": {
+    "vpcId": "vpc-06be5e626722cb89d",
+    "vpcCidrBlock": "10.0.0.0/16",
+    "ownerAccountId": "585008043730",
+    "availabilityZones": [],
+    "subnetGroups": [
+      {
+        "name": "mw/network/public",
+        "type": "Public",
+        "subnets": [
+          {
+            "subnetId": "subnet-07fa6c84ae639eaa2",
+            "cidr": "10.0.0.0/24",
+            "availabilityZone": "eu-west-1a",
+            "routeTableId": "rtb-070667bbb6f410abe"
+          },
+          {
+            "subnetId": "subnet-07a032e49c788e430",
+            "cidr": "10.0.1.0/24",
+            "availabilityZone": "eu-west-1b",
+            "routeTableId": "rtb-06592ce810c6bcbf2"
+          },
+          {
+            "subnetId": "subnet-08b41a8bd66a1036f",
+            "cidr": "10.0.2.0/24",
+            "availabilityZone": "eu-west-1c",
+            "routeTableId": "rtb-003c1c59e6ad2062c"
+          }
+        ]
+      },
+      {
+        "name": "mw/network/private",
+        "type": "Private",
+        "subnets": [
+          {
+            "subnetId": "subnet-01d92985e56c541f9",
+            "cidr": "10.0.3.0/24",
+            "availabilityZone": "eu-west-1a",
+            "routeTableId": "rtb-0130c1da46d8d18f2"
+          },
+          {
+            "subnetId": "subnet-03aaeeef59c23dd9d",
+            "cidr": "10.0.4.0/24",
+            "availabilityZone": "eu-west-1b",
+            "routeTableId": "rtb-03e7a662d5afd491b"
+          },
+          {
+            "subnetId": "subnet-08da59940b75b0124",
+            "cidr": "10.0.5.0/24",
+            "availabilityZone": "eu-west-1c",
+            "routeTableId": "rtb-0cb2f98acd9c92aa7"
+          }
+        ]
+      },
+      {
+        "name": "mw/network/privateIsolated",
+        "type": "Isolated",
+        "subnets": [
+          {
+            "subnetId": "subnet-01b4aa8af4b154ddb",
+            "cidr": "10.0.6.0/24",
+            "availabilityZone": "eu-west-1a",
+            "routeTableId": "rtb-00a253ea7af2c870a"
+          },
+          {
+            "subnetId": "subnet-0199109d7b4776043",
+            "cidr": "10.0.7.0/24",
+            "availabilityZone": "eu-west-1b",
+            "routeTableId": "rtb-0d4b9516de496a098"
+          },
+          {
+            "subnetId": "subnet-0ab7b629dca451307",
+            "cidr": "10.0.8.0/24",
+            "availabilityZone": "eu-west-1c",
+            "routeTableId": "rtb-0bb57243f1f831652"
+          }
+        ]
+      }
+    ]
+  }
+}

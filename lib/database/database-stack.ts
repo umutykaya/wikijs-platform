@@ -33,7 +33,7 @@ export class DatabaseStack extends Stack {
 
     // Database configuration from config
     const username = Config.rds.dbUser;
-    const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/dbSecret`;
+    const secretName = `${Config.account.prefix}/${Config.account.keyPrefix}/${Config.rds.dbType}`;
 
     // Create Secrets Manager VPC Endpoint
     const secretManagerInterfaceEndpoint = vpc.addInterfaceEndpoint('SecretsManagerEndpoint', {
@@ -100,10 +100,10 @@ export class DatabaseStack extends Stack {
         scaleWithWriter: true,           // Ensures the writer scales correctly
         enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the writer
       }),
-      readers: [ClusterInstance.serverlessV2('reader', {
-        scaleWithWriter: true,           // Enables scaling with the writer for redundancy
-        enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the reader
-      })],
+      // readers: [ClusterInstance.serverlessV2('reader', {
+      //   scaleWithWriter: true,           // Enables scaling with the writer for redundancy
+      //   enablePerformanceInsights: true,       // Explicitly enable Performance Insights for the reader
+      // })],
       serverlessV2MinCapacity: 2,
       serverlessV2MaxCapacity: 10,
       vpc,
